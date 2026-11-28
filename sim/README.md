@@ -1,0 +1,154 @@
+# sim
+
+ArduPilot SITL in Docker: ArduPlane 4.7.3 with the quadplane frame.
+
+SITL (software in the loop) runs the real ArduPilot flight code on a computer, with a physics model in place of the aircraft and its sensors. It speaks MAVLink over TCP, the same protocol a real flight controller speaks over a telemetry radio, so QGroundControl and our code connect to it the way they will connect to the real VTOL later.
+
+## Run it
+
+```bash
+docker compose up sim
+```
+
+- The first run builds the image, which takes 5 to 10 minutes on an Apple Silicon Mac, mostly downloading and compiling ArduPilot. Later runs start in a second.
+- About 45 seconds after start the plane is ready to arm (GPS lock and EKF startup).
+- Stop it with Ctrl+C, or run `docker compose down` from another terminal.
+
+The log should show:
+
+```text
+Starting ArduPlane SITL, quadplane frame. Home -35.363261,149.165230,584,353, speedup 1.
+...
+SERIAL0 on TCP port 5760
+...
+SERIAL1 on TCP port 5762
+...
+SERIAL2 on TCP port 5763
+```
+
+## Ports
+
+| TCP port | ArduPilot port | Used by |
+|---|---|---|
+| 5760 | SERIAL0 | QGroundControl on your computer |
+| 5762 | SERIAL1 | `ground/bridge` (from M3) |
+| 5763 | SERIAL2 | Spare: scripts and tools |
+
+Checked on Plane-4.7.3:
+
+- SITL's source sets SERIAL0 to `tcp:0:wait`, SERIAL1 to `tcp:2` and SERIAL2 to `tcp:3`, counted from base port 5760. We start SERIAL0 without `:wait`, so the simulation runs before anything connects.
+- The startup log lists the three ports, the smoke test gets a HEARTBEAT on each, and all three speak MAVLink 2.
+- **Each port serves one client at a time.** A second client on the same port gets nothing until the first one disconnects, so give every tool its own port.
+- The ports are published on 127.0.0.1 only, so other computers on the network cannot connect. Other compose services reach the simulator at `sim:5762`.
+
+## Check it without QGroundControl
+
+```bash
+uv run sim/smoke_test.py               # TCP 5760
+uv run sim/smoke_test.py --port 5762   # TCP 5762
+```
+
+Expected output:
+
+```text
+HEARTBEAT from system 1, component 1: MAV_TYPE_FIXED_WING
+Q_ENABLE = 1: quadplane frame is on
+PASS
+```
+
+The test only reads. It sends no flight commands. CI runs it on amd64 and arm64 whenever `sim/` changes. If QGroundControl is connected to 5760, test port 5762 instead.
+
+`MAV_TYPE_FIXED_WING` is expected. ArduPlane reports a quadplane as a fixed wing unless the `Q_MAV_TYPE` parameter says otherwise.
+
+## Connect QGroundControl
+
+These steps match QGroundControl 5.1.5.
+
+1. Start the simulator with `docker compose up sim`.
+2. In QGroundControl, click the Q logo at the top left, then **Settings**.
+3. Open **Comm Links** and click **Add**. In **Add New Link** set:
+   - Name: `SITL`
+   - Type: `TCP`
+   - Server Address: `127.0.0.1`
+   - Port: `5760`
+
+   Click **Save**.
+4. Select `SITL` in the list and click **Connect**.
+5. Click the Q logo, then **Fly**. The plane appears on the map at CMAC, ArduPilot's test field near Canberra, Australia. The flight mode reads `FBWA`.
+
+## Hover in QHOVER
+
+QHOVER is a QuadPlane mode: the lift motors keep the plane level, and the throttle stick sets the climb rate, so a centered stick holds altitude.
+
+QGroundControl shows the mode names that ArduPilot sends, so the flight mode menu lists **QHover**, **QLand** and **FBWA**.
+
+The simulator has no RC transmitter, so use QGroundControl's on-screen joystick. It sends MAVLink `MANUAL_CONTROL` messages, which ArduPilot treats as stick input.
+
+Do not use the **Takeoff** button in the left toolbar for this. Because the quadplane reports as a fixed wing, it puts ArduPlane in TAKEOFF mode: an airplane takeoff that climbs out to 50 m.
+
+1. Click the Q logo, then **Settings** > **Fly View**. Turn **Virtual Joystick** on and **Auto-Center Throttle** off.
+
+   Auto-Center Throttle must be off because ArduPlane only arms with the throttle at the bottom ("Throttle (RC3) is not neutral"), and with auto-center on the throttle always rests in the middle.
+2. Go back to **Fly**. Two sticks appear. The left stick is throttle (up and down) and yaw. The right stick is pitch and roll. Leave the left stick at the bottom.
+3. Click the flight mode at the top (`FBWA` after a start), then press and hold **QHover** until the mode changes. QGroundControl asks you to hold every mode change.
+4. Wait until the status at the top reads **Ready**. Click it, click **Arm**, then press and hold the **Arm** button until it confirms.
+5. Drag the left stick up past the middle. The plane climbs.
+6. Bring the stick back to about the middle. The plane holds its altitude: that is the hover.
+7. To land, press and hold **QLand** in the flight mode menu. The plane descends, lands, and disarms by itself.
+
+To fly again after a landing, switch back to **QHover** first. ArduPlane does not arm in QLand.
+
+Measured in this simulator with QGroundControl's joystick messages:
+
+| Left stick | Climb rate |
+|---|---|
+| 80% | +1.6 m/s |
+| 60% | +0.4 m/s |
+| 54% | +0.05 m/s |
+| 48% to 52% | 0 (hover) |
+| 46% | -0.05 m/s |
+| 40% | -0.3 m/s |
+
+## Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SITL_HOME` | `-35.363261,149.165230,584,353` (CMAC) | Start location: latitude, longitude, altitude in m, heading in degrees |
+| `SITL_SPEEDUP` | `1` | Simulation speed. 1 is real time. |
+
+Set them in the shell, for example `SITL_SPEEDUP=2 docker compose up sim`, or in a `.env` file next to `compose.yaml` (git ignores `.env`).
+
+Every start uses `--wipe`, so parameters reset to the defaults in `quadplane.parm`. Changes made in QGroundControl last until the simulator restarts.
+
+## Build details
+
+- Two stages on Ubuntu 24.04. The build stage compiles `arduplane`. The runtime image (about 150 MB) keeps only the binary, `quadplane.parm`, and `tini`, which forwards stop signals so `docker compose down` takes under a second.
+- The release is pinned with the build args `ARDUPILOT_TAG` (`Plane-4.7.3`) and `ARDUPILOT_COMMIT`. The build stops if the tag points at a different commit.
+- The build fetches all of ArduPilot's git submodules, like the `git clone --recursive` in ArduPilot's BUILD.md.
+- `JOBS` (default 4) sets the number of parallel compile jobs. If the build gets killed for lack of memory, run `docker compose build --build-arg JOBS=2 sim`.
+- The simulator runs as the non-root user `sitl`.
+
+## Upgrade ArduPilot
+
+1. List the stable tag and the release tags:
+
+   ```bash
+   git ls-remote --tags https://github.com/ArduPilot/ardupilot ArduPlane-stable 'Plane-*'
+   ```
+
+   The current stable release is the `Plane-x.y.z` tag with the same commit hash as `ArduPlane-stable`.
+2. Set `ARDUPILOT_TAG` and `ARDUPILOT_COMMIT` in `sim/Dockerfile`.
+3. Rebuild with `docker compose build sim`, run the smoke test, and fly the QHOVER steps above.
+4. Check that the facts in this README still hold: the SITL ports, the quadplane defaults, and the QGroundControl steps.
+
+## Troubleshooting
+
+- **`port is already allocated`**: another program uses the port. Find it with `lsof -nP -iTCP:5760 -sTCP:LISTEN`.
+- **QGroundControl does not connect**: check that `docker compose ps` shows `sim` running, and that the link is TCP to `127.0.0.1` port `5760` with nothing else connected to that port.
+- **Tapping a mode does not change the mode**: **Edit Displayed Flight Modes** is on. While it is on, tapping a mode only shows or hides it. Turn it off in the expanded flight mode menu (the small round **>** button at its top right corner).
+- **QHover is not in the flight mode menu**: open the expanded flight mode menu, turn on **Edit Displayed Flight Modes**, switch **QHover** on, then turn **Edit Displayed Flight Modes** off again.
+- **"PreArm: QLand mode not armable"**: ArduPlane does not arm in QLand. Switch to QHover, then arm. After a landing, ArduPilot repeats this message about every 30 seconds while the plane sits disarmed in QLand. It is a reminder, not a fault.
+- **Arming fails with "Throttle (RC3) is not neutral"**: the left stick is not at the bottom, or Auto-Center Throttle is on.
+- **The virtual joystick has no effect**: ArduPilot only takes stick input from the ground station system ID in `MAV_GCS_SYSID` (default 255). In QGroundControl, **Settings** > **Telemetry** > **MAVLink System ID** must stay at 255.
+- **The plane took off like an airplane and keeps circling**: the **Takeoff** button uses ArduPlane's TAKEOFF mode, and **Return** switches to RTL, which circles home at 20 m and does not land (`Q_RTL_MODE` is 0). To land, press and hold **QLand** in the flight mode menu. To start over, stop the simulator with Ctrl+C or `docker compose down`.
+- **The plane sinks and lands by itself in QHover**: stick input stopped, for example because the virtual joystick was turned off or QGroundControl disconnected. After 3 seconds without input, ArduPilot falls back to the simulator's own throttle, which sits at the bottom.
