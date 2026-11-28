@@ -1,0 +1,18 @@
+# Immersive Fly services.
+# Start the simulator: docker compose up sim
+name: immersive-fly
+
+services:
+  sim:
+    build:
+      context: ./sim
+    image: immersive-fly/sim:local
+    environment:
+      # Optional overrides. Empty means the defaults in sim/entrypoint.sh.
+      SITL_HOME: ${SITL_HOME:-}
+      SITL_SPEEDUP: ${SITL_SPEEDUP:-}
+    ports:
+      # Bound to 127.0.0.1, so only this computer can connect.
+      - "127.0.0.1:5760:5760" # SERIAL0: QGroundControl
+      - "127.0.0.1:5762:5762" # SERIAL1: ground/bridge
+      - "127.0.0.1:5763:5763" # SERIAL2: spare, for scripts and tools

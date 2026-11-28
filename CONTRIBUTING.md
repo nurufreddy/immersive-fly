@@ -60,8 +60,9 @@ CI runs on every pull request and on every push to `main`. The `CI OK` job is th
 Checks today:
 
 - Repo checks: no em dashes or en dashes in tracked text files.
+- SITL image: builds the `sim/` image natively on amd64 and arm64, starts it, and runs `sim/smoke_test.py` on ports 5760 and 5762. It only runs when `sim/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
 
-Python, web and Docker checks arrive with the milestones that add that code. Each folder's README lists the commands to run them locally.
+Python and web checks arrive with the milestones that add that code. Each folder's README lists the commands to run them locally.
 
 To look for em dashes and en dashes before you push (no output means none found):
 

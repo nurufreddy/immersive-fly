@@ -57,14 +57,15 @@ Later, not scheduled yet: camera video and HUD in the Quest app, gimbal control 
 
 ## Getting started
 
-Tools: git, Docker Desktop (it includes Docker Compose), and the GitHub CLI (`gh`). Later milestones add uv for Python (M2) and Node.js for the cockpit display (M4). When you open the folder in VS Code, it offers to install the recommended extensions.
+Tools: git, Docker Desktop (it includes Docker Compose), the GitHub CLI (`gh`), uv (it runs the Python scripts), and QGroundControl. Node.js comes in with the cockpit display (M4). When you open the folder in VS Code, it offers to install the recommended extensions.
 
 ```bash
 git clone https://github.com/nurufreddy/immersive-fly.git
 cd immersive-fly
+docker compose up sim
 ```
 
-From M1 on, `docker compose up` starts the stack. Each folder's README has its own run and test steps.
+The first `docker compose up sim` builds the simulator image, which takes 5 to 10 minutes. [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER. Each folder's README has its own run and test steps.
 
 ## Contributing
 
