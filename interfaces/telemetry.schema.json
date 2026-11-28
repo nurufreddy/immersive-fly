@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nurufreddy/immersive-fly/blob/main/interfaces/telemetry.schema.json",
+  "title": "Telemetry frame",
+  "description": "What the bridge (ground/bridge) sends over WebSocket 20 times per second. All values are SI units: radians, metres, seconds, volts, amperes. A field's value is null when unknown or never received. stale is true when the message behind the field is older than 1 s (2 s for flight_mode and armed, which come from the 1 Hz HEARTBEAT), or never arrived.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "version", "time_monotonic_s", "time_unix_s", "source", "link", "fields"],
+  "properties": {
+    "type": { "const": "telemetry" },
+    "version": { "const": 1, "description": "Changes when the frame format changes." },
+    "time_monotonic_s": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Bridge monotonic clock in seconds. Use it for time between frames."
+    },
+    "time_unix_s": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Wall clock time in seconds since 1970-01-01 UTC."
+    },
+    "source": {
+      "enum": ["sitl", "vehicle"],
+      "description": "What the bridge is connected to: the simulator or the real vehicle."
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connected", "lost", "heartbeat_age_s"],
+      "properties": {
+        "connected": {
+          "type": "boolean",
+          "description": "The MAVLink connection is open."
+        },
+        "lost": {
+          "type": "boolean",
+          "description": "No HEARTBEAT from the vehicle for more than 2 s, or none yet. Show LINK LOST."
+        },
+        "heartbeat_age_s": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Seconds since the last HEARTBEAT. null before the first one."
+        }
+      }
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "roll_rad", "pitch_rad", "yaw_rad",
+        "roll_rate_rad_s", "pitch_rate_rad_s", "yaw_rate_rad_s",
+        "airspeed_m_s", "groundspeed_m_s", "climb_rate_m_s", "heading_rad", "throttle_percent",
+        "altitude_rel_m",
+        "battery_voltage_v", "battery_current_a", "battery_remaining_percent",
+        "flight_mode", "armed",
+        "vtol_state", "landed_state"
+      ],
+      "properties": {
+        "roll_rad": { "$ref": "#/$defs/angle", "description": "Roll from ATTITUDE. Positive is right wing down." },
+        "pitch_rad": { "$ref": "#/$defs/angle", "description": "Pitch from ATTITUDE. Positive is nose up." },
+        "yaw_rad": { "$ref": "#/$defs/angle", "description": "Yaw from ATTITUDE, -pi to pi, clockwise from north." },
+        "roll_rate_rad_s": { "$ref": "#/$defs/number", "description": "Roll rate from ATTITUDE, rad/s." },
+        "pitch_rate_rad_s": { "$ref": "#/$defs/number", "description": "Pitch rate from ATTITUDE, rad/s." },
+        "yaw_rate_rad_s": { "$ref": "#/$defs/number", "description": "Yaw rate from ATTITUDE, rad/s." },
+        "airspeed_m_s": { "$ref": "#/$defs/number", "description": "Airspeed from VFR_HUD, m/s." },
+        "groundspeed_m_s": { "$ref": "#/$defs/number", "description": "Ground speed from VFR_HUD, m/s." },
+        "climb_rate_m_s": { "$ref": "#/$defs/number", "description": "Climb rate from VFR_HUD, m/s. Positive is up." },
+        "heading_rad": {
+          "$ref": "#/$defs/heading",
+          "description": "Heading from VFR_HUD, 0 up to 2 pi, clockwise from north. VFR_HUD sends whole degrees, so the step is 1 degree."
+        },
+        "throttle_percent": { "$ref": "#/$defs/percent", "description": "Throttle from VFR_HUD, 0 to 100." },
+        "altitude_rel_m": {
+          "$ref": "#/$defs/number",
+          "description": "Altitude above home from GLOBAL_POSITION_INT.relative_alt, m."
+        },
+        "battery_voltage_v": {
+          "$ref": "#/$defs/non_negative",
+          "description": "Battery voltage from SYS_STATUS, V. null when the vehicle does not measure it."
+        },
+        "battery_current_a": {
+          "$ref": "#/$defs/number",
+          "description": "Battery current from SYS_STATUS, A. null when the vehicle does not measure it."
+        },
+        "battery_remaining_percent": {
+          "$ref": "#/$defs/percent",
+          "description": "Battery remaining from SYS_STATUS, 0 to 100. null when the vehicle does not estimate it (MAVLink -1)."
+        },
+        "flight_mode": {
+          "$ref": "#/$defs/text",
+          "description": "Flight mode name from HEARTBEAT, as pymavlink names it, for example QHOVER."
+        },
+        "armed": { "$ref": "#/$defs/flag", "description": "Motors armed, from HEARTBEAT." },
+        "vtol_state": {
+          "$ref": "#/$defs/vtol_state",
+          "description": "From EXTENDED_SYS_STATE: hovering on the lift motors (multicopter), flying on the wing (fixed_wing), or between the two."
+        },
+        "landed_state": { "$ref": "#/$defs/landed_state", "description": "From EXTENDED_SYS_STATE." }
+      }
+    }
+  },
+  "$defs": {
+    "field": {
+      "description": "Every field is {value, stale}. The schemas below narrow value. value is listed here too, because additionalProperties only sees the properties of its own schema.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "stale"],
+      "properties": {
+        "value": true,
+        "stale": { "type": "boolean" }
+      }
+    },
+    "number": {
+      "$ref": "#/$defs/field",
+      "properties": { "value": { "type": ["number", "null"] } }
+    },
+    "non_negative": {
+      "$ref": "#/$defs/field",
+      "properties": { "value": { "type": ["number", "null"], "minimum": 0 } }
+    },
+    "angle": {
+      "$ref": "#/$defs/field",
+      "description": "Radians, -pi to pi. The limit is 3.1416 because MAVLink sends 32 bit floats and float32(pi) is a little above pi.",
+      "properties": { "value": { "type": ["number", "null"], "minimum": -3.1416, "maximum": 3.1416 } }
+    },
+    "heading": {
+      "$ref": "#/$defs/field",
+      "properties": { "value": { "type": ["number", "null"], "minimum": 0, "exclusiveMaximum": 6.2832 } }
+    },
+    "percent": {
+      "$ref": "#/$defs/field",
+      "properties": { "value": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 } }
+    },
+    "text": {
+      "$ref": "#/$defs/field",
+      "properties": { "value": { "type": ["string", "null"] } }
+    },
+    "flag": {
+      "$ref": "#/$defs/field",
+      "properties": { "value": { "type": ["boolean", "null"] } }
+    },
+    "vtol_state": {
+      "$ref": "#/$defs/field",
+      "properties": {
+        "value": {
+          "enum": [
+            "undefined", "transition_to_fixed_wing", "transition_to_multicopter",
+            "multicopter", "fixed_wing", null
+          ]
+        }
+      }
+    },
+    "landed_state": {
+      "$ref": "#/$defs/field",
+      "properties": {
+        "value": { "enum": ["undefined", "on_ground", "in_air", "takeoff", "landing", null] }
+      }
+    }
+  }
+}

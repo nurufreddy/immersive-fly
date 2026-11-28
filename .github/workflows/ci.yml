@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      sim: ${{ steps.diff.outputs.sim }}
+      integration: ${{ steps.diff.outputs.integration }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,25 +67,26 @@ jobs:
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             echo "Manual run: build everything."
-            echo "sim=true" >> "$GITHUB_OUTPUT"
+            echo "integration=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --name-only HEAD^1 HEAD)"
           echo "Changed files:"
           echo "$changed"
-          # The SITL image depends on sim/, compose.yaml and this workflow.
-          if grep -qE '^(sim/|compose\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
-            echo "sim=true" >> "$GITHUB_OUTPUT"
+          # The images and the stack depend on sim/, ground/bridge/, compose.yaml and this workflow.
+          if grep -qE '^(sim/|ground/bridge/|compose\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            echo "integration=true" >> "$GITHUB_OUTPUT"
           else
-            echo "sim=false" >> "$GITHUB_OUTPUT"
+            echo "integration=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Builds the SITL image natively on amd64 and arm64, starts it, and runs the smoke test.
+  # Builds both images natively on amd64 and arm64, starts the stack in compose and
+  # checks it: the SITL smoke test, then the live bridge test and the bridge log.
   # Layers are cached in GitHub Actions, so a rebuild only redoes what changed.
-  sim-image:
-    name: SITL image (${{ matrix.arch }})
+  integration:
+    name: Integration (${{ matrix.arch }})
     needs: changes
-    if: needs.changes.outputs.sim == 'true'
+    if: needs.changes.outputs.integration == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +114,16 @@ jobs:
           cache-from: type=gha,scope=sim-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=sim-${{ matrix.arch }},ignore-error=true
 
+      - name: Build the bridge image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ground/bridge
+          load: true
+          tags: immersive-fly/bridge:local
+          provenance: false
+          cache-from: type=gha,scope=bridge-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=bridge-${{ matrix.arch }},ignore-error=true
+
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
@@ -120,18 +131,33 @@ jobs:
       - name: Start the simulator
         run: docker compose up --detach --no-build --pull never sim
 
+      # Before the bridge starts: each SITL port takes one client, and the bridge uses 5762.
       - name: Smoke test on TCP 5760 (QGroundControl) and 5762 (bridge)
         run: |
           uv run sim/smoke_test.py --port 5760 --timeout 120
           uv run sim/smoke_test.py --port 5762 --timeout 60
 
-      - name: Simulator log
-        if: always()
-        run: docker compose logs sim
+      - name: Start the bridge
+        run: docker compose up --detach --no-build --pull never bridge
 
-      - name: Stop the simulator
+      - name: Live bridge test (WebSocket frames against the schema)
+        working-directory: ground/bridge
+        env:
+          FLY_BRIDGE_WS_URL: ws://127.0.0.1:8765
+        run: uv run pytest tests/test_live.py -v
+
+      - name: Check the bridge log
+        run: |
+          docker compose exec -T bridge sh -c \
+            'ls -l /data/logs; n=$(cat /data/logs/bridge-*.jsonl | wc -l); echo "$n records"; [ "$n" -gt 100 ]'
+
+      - name: Logs
         if: always()
-        run: docker compose down
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
 
   # Lints and tests the Python bridge. It takes under a minute, so it runs on every change.
   bridge:
@@ -169,7 +195,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [repo-checks, changes, sim-image, bridge]
+    needs: [repo-checks, changes, integration, bridge]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -60,7 +60,7 @@ CI runs on every pull request and on every push to `main`. The `CI OK` job is th
 Checks today:
 
 - Repo checks: no em dashes or en dashes in tracked text files.
-- SITL image: builds the `sim/` image natively on amd64 and arm64, starts it, and runs `sim/smoke_test.py` on ports 5760 and 5762. It only runs when `sim/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
+- Integration (amd64 and arm64): builds the simulator and bridge images natively, starts both in compose, runs `sim/smoke_test.py` on ports 5760 and 5762, then the live bridge test (WebSocket frames checked against `interfaces/telemetry.schema.json`), and checks that the bridge wrote its log. It only runs when `sim/`, `ground/bridge/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
 - Bridge (Python): in `ground/bridge`, installs the packages locked in `uv.lock`, then runs ruff (lint and format check) and pytest. Runs on every change.
 
 Run the Python checks locally before you push:

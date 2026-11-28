@@ -31,8 +31,8 @@ SERIAL2 on TCP port 5763
 | TCP port | ArduPilot port | Used by |
 |---|---|---|
 | 5760 | SERIAL0 | QGroundControl on your computer |
-| 5762 | SERIAL1 | `ground/bridge` (from M3) |
-| 5763 | SERIAL2 | Spare: scripts and tools |
+| 5762 | SERIAL1 | `ground/bridge`: the bridge in compose connects here |
+| 5763 | SERIAL2 | Spare: scripts and tools, such as `read-attitude` |
 
 Checked on Plane-4.7.3:
 
@@ -45,7 +45,7 @@ Checked on Plane-4.7.3:
 
 ```bash
 uv run sim/smoke_test.py               # TCP 5760
-uv run sim/smoke_test.py --port 5762   # TCP 5762
+uv run sim/smoke_test.py --port 5763   # TCP 5763
 ```
 
 Expected output:
@@ -56,7 +56,7 @@ Q_ENABLE = 1: quadplane frame is on
 PASS
 ```
 
-The test only reads. It sends no flight commands. CI runs it on amd64 and arm64 whenever `sim/` changes. If QGroundControl is connected to 5760, test port 5762 instead.
+The test only reads. It sends no flight commands. CI runs it on amd64 and arm64 whenever `sim/`, `ground/bridge/`, `compose.yaml` or the CI workflow change. A port that already has a client makes the test wait: QGroundControl usually holds 5760 and the bridge holds 5762, so use 5763 then.
 
 `MAV_TYPE_FIXED_WING` is expected. ArduPlane reports a quadplane as a fixed wing unless the `Q_MAV_TYPE` parameter says otherwise.
 
@@ -89,12 +89,16 @@ Do not use the **Takeoff** button in the left toolbar for this. Because the quad
 1. Click the Q logo, then **Settings** > **Fly View**. Turn **Virtual Joystick** on and **Auto-Center Throttle** off.
 
    Auto-Center Throttle must be off because ArduPlane only arms with the throttle at the bottom ("Throttle (RC3) is not neutral"), and with auto-center on the throttle always rests in the middle.
-2. Go back to **Fly**. Two sticks appear. The left stick is throttle (up and down) and yaw. The right stick is pitch and roll. Leave the left stick at the bottom.
+2. Go back to **Fly**. Two sticks appear. The left stick is throttle (up and down) and yaw. The right stick is pitch and roll. Put the left stick at the very bottom: drag it straight down past the bottom edge of its circle and let go. QGroundControl stops it at exactly zero throttle.
+
+   Do this before every arm. The stick stays wherever you left it, and QGroundControl moves it to the middle when you change the Auto-Center setting.
 3. Click the flight mode at the top (`FBWA` after a start), then press and hold **QHover** until the mode changes. QGroundControl asks you to hold every mode change.
 4. Wait until the status at the top reads **Ready**. Click it, click **Arm**, then press and hold the **Arm** button until it confirms.
 5. Drag the left stick up past the middle. The plane climbs.
 6. Bring the stick back to about the middle. The plane holds its altitude: that is the hover.
 7. To land, press and hold **QLand** in the flight mode menu. The plane descends, lands, and disarms by itself.
+
+To bring the plane home and land there, press and hold **QRTL** in the flight mode menu instead. Tested in this simulator: from 117 m away it climbed to 15 m, flew back as a quadplane, landed 0.0 m from home and disarmed by itself. Do not use the **Return** button: that is plain RTL, which circles home as an airplane and never lands.
 
 To fly again after a landing, switch back to **QHover** first. ArduPlane does not arm in QLand.
 
@@ -148,7 +152,7 @@ Every start uses `--wipe`, so parameters reset to the defaults in `quadplane.par
 - **Tapping a mode does not change the mode**: **Edit Displayed Flight Modes** is on. While it is on, tapping a mode only shows or hides it. Turn it off in the expanded flight mode menu (the small round **>** button at its top right corner).
 - **QHover is not in the flight mode menu**: open the expanded flight mode menu, turn on **Edit Displayed Flight Modes**, switch **QHover** on, then turn **Edit Displayed Flight Modes** off again.
 - **"PreArm: QLand mode not armable"**: ArduPlane does not arm in QLand. Switch to QHover, then arm. After a landing, ArduPilot repeats this message about every 30 seconds while the plane sits disarmed in QLand. It is a reminder, not a fault.
-- **Arming fails with "Throttle (RC3) is not neutral"**: the left stick is not at the bottom, or Auto-Center Throttle is on.
+- **Arming fails with "Throttle (RC3) is not neutral"**: the left stick is not all the way down, or Auto-Center Throttle is on. Drag the stick down past the bottom of its circle (that is exactly zero), then arm again. Or, with no dragging: in **Settings** > **Fly View**, turn **Virtual Joystick** off and on again. QGroundControl then builds a new stick, which starts at the bottom.
 - **The virtual joystick has no effect**: ArduPilot only takes stick input from the ground station system ID in `MAV_GCS_SYSID` (default 255). In QGroundControl, **Settings** > **Telemetry** > **MAVLink System ID** must stay at 255.
 - **The plane took off like an airplane and keeps circling**: the **Takeoff** button uses ArduPlane's TAKEOFF mode, and **Return** switches to RTL, which circles home at 20 m and does not land (`Q_RTL_MODE` is 0). To land, press and hold **QLand** in the flight mode menu. To start over, stop the simulator with Ctrl+C or `docker compose down`.
 - **The plane sinks and lands by itself in QHover**: stick input stopped, for example because the virtual joystick was turned off or QGroundControl disconnected. After 3 seconds without input, ArduPilot falls back to the simulator's own throttle, which sits at the bottom.
