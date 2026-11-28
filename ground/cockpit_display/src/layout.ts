@@ -48,6 +48,8 @@ export interface Layout {
   readonly speedInfo: Rect;
   readonly altitudeInfo: Rect;
   readonly bottom: Rect;
+  /** The REPLAY capsule, above the bottom row, when a recording plays. */
+  readonly replay: Rect;
   readonly alert: Rect;
 }
 
@@ -148,6 +150,15 @@ export function computeLayout(width: number, height: number): Layout {
       ? Math.min(theme.scale.pitchHalfRange, Math.max((ladderRadius - 1.5 * u) / pxPerDeg, 0))
       : 0;
 
+  const replayWidth = Math.min(s.replayWidth * u, width - 2 * margin);
+  const replayHeight = s.replayHeight * u;
+  const replay = rect(
+    cx - replayWidth / 2,
+    bottom.y - 1.6 * u - replayHeight,
+    replayWidth,
+    replayHeight,
+  );
+
   const alertWidth = Math.min(s.alertWidth * u, width - 2 * margin);
   const alertHeight = s.alertHeight * u;
   const alert = rect(cx - alertWidth / 2, cy - alertHeight / 2, alertWidth, alertHeight);
@@ -174,6 +185,7 @@ export function computeLayout(width: number, height: number): Layout {
     speedInfo,
     altitudeInfo,
     bottom,
+    replay,
     alert,
   };
 }

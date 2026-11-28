@@ -59,6 +59,16 @@ export interface Link {
   readonly heartbeat_age_s: number | null;
 }
 
+/** Only in frames from fly-replay, which plays a recorded bridge log. */
+export interface Replay {
+  /** File name of the log, for example bridge-20261128T205555Z.jsonl. */
+  readonly log: string;
+  /** Seconds from the start of the log to the moment shown. */
+  readonly position_s: number;
+  /** Seconds from the start of the log to the last message from the vehicle. */
+  readonly duration_s: number;
+}
+
 export interface TelemetryFrame {
   readonly type: "telemetry";
   readonly version: typeof FRAME_VERSION;
@@ -67,6 +77,8 @@ export interface TelemetryFrame {
   readonly source: Source;
   readonly link: Link;
   readonly fields: Fields;
+  /** Present only when the frame comes from a recording, not a live vehicle. */
+  readonly replay?: Replay;
 }
 
 export type ParseResult =
@@ -130,6 +142,20 @@ export function readFrame(data: unknown): ParseResult {
   const age = link.heartbeat_age_s;
   if (age !== null && !isTime(age)) return fail("link.heartbeat_age_s is not a time");
 
+  let replay: Replay | undefined;
+  if (data.replay !== undefined) {
+    const r = data.replay;
+    if (
+      !isRecord(r) ||
+      typeof r.log !== "string" ||
+      !isTime(r.position_s) ||
+      !isTime(r.duration_s)
+    ) {
+      return fail("replay is not a valid replay key");
+    }
+    replay = { log: r.log, position_s: r.position_s, duration_s: r.duration_s };
+  }
+
   const rawFields = data.fields;
   if (!isRecord(rawFields)) return fail("fields is missing");
   const fields: Record<string, Field<unknown>> = {};
@@ -149,6 +175,7 @@ export function readFrame(data: unknown): ParseResult {
       source: data.source,
       link: { connected: link.connected, lost: link.lost, heartbeat_age_s: age },
       fields: fields as unknown as Fields,
+      ...(replay === undefined ? {} : { replay }),
     },
   };
 }

@@ -82,9 +82,9 @@ jobs:
           fi
 
   # Builds the images natively on amd64 and arm64, starts the stack in compose and
-  # checks it: the SITL smoke test, the live bridge test, the bridge log, and that nginx
-  # serves the cockpit display. Layers are cached in GitHub Actions, so a rebuild only
-  # redoes what changed.
+  # checks it: the SITL smoke test, the live bridge test, the bridge log, that nginx
+  # serves the cockpit display, and then, with the simulator off, the replay of the log.
+  # Layers are cached in GitHub Actions, so a rebuild only redoes what changed.
   integration:
     name: Integration (${{ matrix.arch }})
     needs: changes
@@ -189,6 +189,24 @@ jobs:
           font=$(curl --fail --silent --show-error "$url$style" | grep -oE '/assets/inter-latin-wght[A-Za-z0-9._-]+\.woff2' | sed -n 1p)
           [ -n "$font" ]
           check "$font" font/woff2
+
+      # M5: the display must work with the simulator turned off. fly-replay plays the log
+      # the bridge just wrote into the same WebSocket.
+      - name: Stop the simulator and the bridge, start the replay
+        run: |
+          docker compose stop sim bridge
+          docker compose up --detach --no-build --pull never --scale replay=1 replay
+          if [ -n "$(docker compose ps --status running --quiet sim bridge)" ]; then
+            echo "::error::The simulator or the bridge is still running."
+            exit 1
+          fi
+
+      - name: Live test against the replay (frames against the schema)
+        working-directory: ground/bridge
+        env:
+          FLY_BRIDGE_WS_URL: ws://127.0.0.1:8765
+          FLY_EXPECT_REPLAY: "1"
+        run: uv run pytest tests/test_live.py -v
 
       - name: Logs
         if: always()

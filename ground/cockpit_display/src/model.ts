@@ -31,6 +31,15 @@ export interface Alert {
   readonly detail: string;
 }
 
+/** A recording being played by fly-replay. */
+export interface ReplayView {
+  readonly log: string;
+  /** When the recording started, from the log name. null for other names. */
+  readonly startUnixS: number | null;
+  readonly positionS: number;
+  readonly durationS: number;
+}
+
 export interface HudView {
   /** Radians, smoothed. 0 (level) when unknown. */
   readonly roll: number;
@@ -58,6 +67,8 @@ export interface HudView {
   readonly source: Source | null;
   readonly linkOk: boolean;
   readonly alert: Alert | null;
+  /** Set when the frames come from a recording. The HUD then says REPLAY. */
+  readonly replay: ReplayView | null;
 }
 
 export class HudModel {
@@ -167,6 +178,7 @@ export class HudModel {
       source: frame?.source ?? null,
       linkOk: alert === null && fresh && frame !== null && !frame.link.lost,
       alert,
+      replay: replayView(frame),
     };
   }
 
@@ -236,6 +248,17 @@ function headingField(frame: TelemetryFrame | null): Field<number> | undefined {
   const yaw = frame.fields.yaw_rad;
   if (yaw.value !== null) return { value: wrapTwoPi(yaw.value), stale: yaw.stale };
   return frame.fields.heading_rad;
+}
+
+function replayView(frame: TelemetryFrame | null): ReplayView | null {
+  const replay = frame?.replay;
+  if (replay === undefined) return null;
+  return {
+    log: replay.log,
+    startUnixS: format.logStartUnixS(replay.log),
+    positionS: replay.position_s,
+    durationS: replay.duration_s,
+  };
 }
 
 function batteryLevel(percent: number | null): BatteryLevel {

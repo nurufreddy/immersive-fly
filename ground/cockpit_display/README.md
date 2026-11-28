@@ -27,6 +27,13 @@ Open <http://127.0.0.1:5173>. Vite is a development server: when you save a file
 
 The page connects to the bridge at `ws://127.0.0.1:8765`. To use another bridge, add `?bridge=` to the address, for example <http://127.0.0.1:5173/?bridge=ws://127.0.0.1:8775>.
 
+Without the simulator, play a recorded flight instead. fly-replay serves it on the same port, so the display needs no change (see "Replay a recorded flight" in [ground/bridge/README.md](../bridge/README.md)):
+
+```bash
+docker compose down
+docker compose up --scale replay=1 replay cockpit
+```
+
 ## What the HUD shows
 
 ![The cockpit display during a simulated flight: a 15 degree right bank, nose 10 degrees down, heading 003, airspeed 4.0 m/s, altitude 9.1 m](hud.jpg)
@@ -41,6 +48,7 @@ The page connects to the bridge at `ws://127.0.0.1:8765`. To use another bridge,
 | Flight mode | Top left | The mode from ArduPilot, and what it does in plain words. |
 | Chips | Top right | SIMULATOR when the bridge is connected to SITL. LINK is green when telemetry is live and red when it is not. The battery shows percent and volts, or "No data" when the vehicle does not measure it (the simulator does not). |
 | Flight state | Bottom | ARMED (the motors can spin) or DISARMED, then the VTOL state (multicopter, fixed wing, or a transition) and whether the plane is on the ground or in the air. |
+| REPLAY | Above the flight state | Only while a recorded flight plays: when it was recorded (in your time zone), the position and the length, and a progress line. |
 
 Each color has one meaning:
 
@@ -51,7 +59,7 @@ Each color has one meaning:
 | Green | On: motors armed, link ok |
 | Amber | Caution: battery below 30% |
 | Red | Warning: link lost, no bridge, battery below 15% |
-| Cyan | Information: connected to the simulator |
+| Cyan | Information: connected to the simulator, or playing a recording |
 
 ## Warnings
 
@@ -103,6 +111,7 @@ The tests need no simulator and no browser.
 - `model.test.ts` checks the warnings, stale values, the battery levels and the smoothing, and plays back a recorded flight.
 - `draw.test.ts` draws the HUD on a fake canvas in every state and at many window sizes. The fake canvas fails the test on any number that is not finite, which would draw nothing in a browser.
 - `layout.test.ts` checks that nothing overlaps or leaves the screen, from a phone to a 4K monitor.
+- `replay.test.ts` checks the `replay` key in frames from fly-replay, from reading it to drawing the REPLAY capsule.
 
 `tests/fixtures/sitl_hover_flight.frames.jsonl` holds 128 frames the bridge sent during a SITL flight: a QHOVER takeoff to 9 m, banks of 16 degrees each way, a turn through north, a climb, then the simulator was stopped (LINK LOST). It keeps every fourth frame, so 5 per second.
 

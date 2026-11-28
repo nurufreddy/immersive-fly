@@ -7,6 +7,7 @@ import { drawAlert } from "./alert";
 import type { Ctx } from "./canvas";
 import { drawHeading } from "./heading";
 import { drawAircraft, drawHorizon, drawRollScale, drawVignette } from "./horizon";
+import { drawReplay } from "./replay";
 import { drawFlightState, drawMode, drawStatusChips } from "./status";
 import { drawTapes } from "./tapes";
 
@@ -24,6 +25,8 @@ export function drawHud(ctx: Ctx, layout: Layout, view: HudView, timeS: number):
   part(ctx, () => drawMode(ctx, layout, view));
   part(ctx, () => drawStatusChips(ctx, layout, view));
   part(ctx, () => drawFlightState(ctx, layout, view));
+  const replay = view.replay;
+  if (replay !== null) part(ctx, () => drawReplay(ctx, layout, replay));
   const alert = view.alert;
   if (alert !== null) part(ctx, () => drawAlert(ctx, layout, alert, timeS));
 }
