@@ -133,12 +133,43 @@ jobs:
         if: always()
         run: docker compose down
 
+  # Lints and tests the Python bridge. It takes under a minute, so it runs on every change.
+  bridge:
+    name: Bridge (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: ground/bridge
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: ground/bridge/uv.lock
+
+      - name: Install the locked packages
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check
+
+      - name: Check formatting
+        run: uv run ruff format --check
+
+      - name: Tests
+        run: uv run pytest
+
   # The one required check. It fails when any job in needs failed or was cancelled.
   # Skipped jobs count as passed, so jobs that only run for some changes still work.
   ci-ok:
     name: CI OK
     if: always()
-    needs: [repo-checks, changes, sim-image]
+    needs: [repo-checks, changes, sim-image, bridge]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

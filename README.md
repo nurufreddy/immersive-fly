@@ -65,7 +65,16 @@ cd immersive-fly
 docker compose up sim
 ```
 
-The first `docker compose up sim` builds the simulator image, which takes 5 to 10 minutes. [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER. Each folder's README has its own run and test steps.
+The first `docker compose up sim` builds the simulator image, which takes 5 to 10 minutes. [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER.
+
+To print the flight mode and live attitude while you fly, run this in a second terminal ([ground/bridge/README.md](ground/bridge/README.md)):
+
+```bash
+cd ground/bridge
+uv run read-attitude
+```
+
+Each folder's README has its own run and test steps.
 
 ## Contributing
 

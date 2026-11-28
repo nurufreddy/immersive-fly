@@ -61,8 +61,18 @@ Checks today:
 
 - Repo checks: no em dashes or en dashes in tracked text files.
 - SITL image: builds the `sim/` image natively on amd64 and arm64, starts it, and runs `sim/smoke_test.py` on ports 5760 and 5762. It only runs when `sim/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
+- Bridge (Python): in `ground/bridge`, installs the packages locked in `uv.lock`, then runs ruff (lint and format check) and pytest. Runs on every change.
 
-Python and web checks arrive with the milestones that add that code. Each folder's README lists the commands to run them locally.
+Run the Python checks locally before you push:
+
+```bash
+cd ground/bridge
+uv run ruff check
+uv run ruff format --check
+uv run pytest
+```
+
+Web checks arrive with the cockpit display (M4). Each folder's README lists the commands to run its checks locally.
 
 To look for em dashes and en dashes before you push (no output means none found):
 
