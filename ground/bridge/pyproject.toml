@@ -6,13 +6,17 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pymavlink>=2.4.50",
+    "websockets>=17.4",
 ]
 
 [project.scripts]
+fly-bridge = "fly_bridge.bridge:main"
+watch-telemetry = "fly_bridge.watch:main"
 read-attitude = "fly_bridge.read_attitude:main"
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.26.0",
     "pytest>=9.2.0",
     # Pinned so formatting does not change between machines or CI runs.
     "ruff==0.17.6",

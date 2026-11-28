@@ -62,17 +62,24 @@ Tools: git, Docker Desktop (it includes Docker Compose), the GitHub CLI (`gh`), 
 ```bash
 git clone https://github.com/nurufreddy/immersive-fly.git
 cd immersive-fly
-docker compose up sim
+docker compose up
 ```
 
-The first `docker compose up sim` builds the simulator image, which takes 5 to 10 minutes. [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER.
+That starts the simulator and the telemetry bridge. The first run builds the simulator image, which takes 5 to 10 minutes. [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER.
 
-To print the flight mode and live attitude while you fly, run this in a second terminal ([ground/bridge/README.md](ground/bridge/README.md)):
+To see the telemetry the bridge sends, run this in a second terminal ([ground/bridge/README.md](ground/bridge/README.md)):
 
 ```bash
 cd ground/bridge
-uv run read-attitude
+uv run watch-telemetry
 ```
+
+| Port on your computer | What |
+|---|---|
+| TCP 5760 | Simulator, for QGroundControl |
+| TCP 5762 | Simulator, used by the bridge |
+| TCP 5763 | Simulator, spare for tools such as `read-attitude` |
+| 8765 | Bridge WebSocket telemetry (`ws://127.0.0.1:8765`) |
 
 Each folder's README has its own run and test steps.
 
