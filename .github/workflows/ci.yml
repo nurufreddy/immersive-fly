@@ -169,7 +169,9 @@ jobs:
       - name: Check that nginx serves the cockpit display
         run: |
           url=http://127.0.0.1:8080
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 \
+          # nginx needs a moment to start. Until it listens, Docker's port forwarder accepts
+          # the connection and then resets it, so retry on every error, not only "refused".
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
             -o page.html "$url/"
           grep -q '<title>Immersive Fly cockpit display</title>' page.html
           # The page's script and stylesheet, with the types a browser needs.
