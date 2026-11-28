@@ -40,6 +40,8 @@ Docs, code comments, and commit messages are plain and direct. No em dashes or e
 - `ground/cockpit_display/`: TypeScript and Vite. Vite dev server for development, nginx container in compose.
 - `sim/`: ArduPlane SITL with the quadplane frame, pinned release (see `sim/README.md`). TCP 5760 (SERIAL0) is for QGroundControl, 5762 (SERIAL1) for the bridge, 5763 (SERIAL2) spare. Each port takes one client at a time. Ports are published on 127.0.0.1 only; compose services use `sim:5762`.
 - The SITL quadplane reports `MAV_TYPE_FIXED_WING` (ArduPlane default, `Q_MAV_TYPE 0`). ArduPilot accepts RC override and MANUAL_CONTROL only from the system ID in `MAV_GCS_SYSID` (default 255).
+- Our MAVLink tools use system ID 254. 255 is QGroundControl.
+- Request telemetry rates with `MAV_CMD_SET_MESSAGE_INTERVAL`. ArduPilot applies it only to the link it came in on and forgets it on reboot, so ask again on every new connection and after a reboot.
 - SI units in code. Angles stay in radians and become degrees only for display.
 - Every message passed between modules has a JSON Schema in `interfaces/`, and tests validate output against it.
 - CI runs without SITL. Tests use recorded fixture messages.

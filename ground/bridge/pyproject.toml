@@ -1,0 +1,31 @@
+[project]
+name = "fly-bridge"
+version = "0.1.0"
+description = "Immersive Fly ground bridge: reads MAVLink telemetry from the vehicle."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pymavlink>=2.4.50",
+]
+
+[project.scripts]
+read-attitude = "fly_bridge.read_attitude:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    # Pinned so formatting does not change between machines or CI runs.
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff.lint]
+# Ruff's defaults plus import sorting, bugbear, pyupgrade and simplify.
+extend-select = ["I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
