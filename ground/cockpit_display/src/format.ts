@@ -128,3 +128,52 @@ export function landedText(state: LandedState | null): string | null {
       return null;
   }
 }
+
+/** A position in a recording, like a media player: "1:23", "12:05", "1:02:03". */
+export function clock(seconds: number): string {
+  const whole = Math.max(Math.floor(seconds), 0);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const secs = whole % 60;
+  const ss = String(secs).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${ss}` : `${minutes}:${ss}`;
+}
+
+const LOG_NAME = /^bridge-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z(?:-\d+)?\.jsonl$/;
+
+/**
+ * When a bridge log started, from its name: bridge-20261128T205555Z.jsonl started on
+ * 28 November 2026 at 20:55:55 UTC. Seconds since 1970, or null for another name.
+ */
+export function logStartUnixS(name: string): number | null {
+  const m = LOG_NAME.exec(name);
+  if (m === null) return null;
+  const [year, month, day, hour, minute, second] = m.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const ms = Date.UTC(year, month - 1, day, hour, minute, second);
+  const date = new Date(ms);
+  // Reject impossible dates such as month 13, which Date would roll over.
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  if (hour > 23 || minute > 59 || second > 59) return null;
+  return ms / 1000;
+}
+
+/** "Nov 28, 3:55 PM": the date and time in the viewer's own language and time zone. */
+export function recordedAt(
+  unixS: number,
+  options: { readonly locale?: string; readonly timeZone?: string } = {},
+): string {
+  return new Intl.DateTimeFormat(options.locale, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    ...(options.timeZone === undefined ? {} : { timeZone: options.timeZone }),
+  }).format(new Date(unixS * 1000));
+}

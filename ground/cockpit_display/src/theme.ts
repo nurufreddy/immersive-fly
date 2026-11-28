@@ -10,7 +10,7 @@
 //   green      motors armed (on, like a switch) and link ok
 //   amber      caution: battery low
 //   red        warning: link lost, no bridge, battery critical
-//   cyan       information: connected to the simulator
+//   cyan       information: connected to the simulator, or playing a recording
 
 export const theme = {
   font: {
@@ -72,6 +72,7 @@ export const theme = {
     status: [1.75, 500],
     alertTitle: [4.2, 700],
     alertDetail: [1.95, 500],
+    replay: [1.55, 500],
   },
   /** Extra space between letters of the small capital captions, in em. */
   captionTracking: 0.14,
@@ -97,6 +98,8 @@ export const theme = {
     chipHeight: 3.6,
     alertWidth: 62,
     alertHeight: 15,
+    replayWidth: 64,
+    replayHeight: 3.6,
     radius: { glass: 1.5, readout: 1.2, chip: 1.8, alert: 2.6 },
     line: { hairline: 0.12, thin: 0.2, regular: 0.3, symbol: 0.32 },
   },

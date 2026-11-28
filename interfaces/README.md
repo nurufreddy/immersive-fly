@@ -4,7 +4,7 @@ JSON Schemas for every message passed between modules. Code and tests check thei
 
 | File | Message | From | To |
 |---|---|---|---|
-| `telemetry.schema.json` | Telemetry frame | `ground/bridge`, over WebSocket, 20 per second | the cockpit display (`ground/cockpit_display`), later the VR app and the chair |
+| `telemetry.schema.json` | Telemetry frame | `ground/bridge` (fly-bridge live, or fly-replay from a log), over WebSocket, 20 per second | the cockpit display (`ground/cockpit_display`), later the VR app and the chair |
 
 ## Telemetry frame (version 1)
 
@@ -50,6 +50,13 @@ Rules for readers:
 - **`link.lost` is true** when no HEARTBEAT came for more than 2 s, or none yet. Show LINK LOST.
 - **Times:** `time_monotonic_s` is for the time between frames (it never jumps). `time_unix_s` is the wall clock.
 - **`source`** is `sitl` (simulator) or `vehicle` (the real aircraft).
+- **`replay`** is only in frames from fly-replay, which plays a recorded bridge log (see `ground/bridge/README.md`). Live frames do not have it. A display should then say that it shows a recording:
+
+  ```json
+  "replay": {"log": "bridge-20261128T205555Z.jsonl", "position_s": 391.2, "duration_s": 2037.6}
+  ```
+
+  `log` is the file name, which starts with the UTC time the recording started. `position_s` is the moment shown and `duration_s` the length, both in seconds from the start of the log. Readers that ignore keys they do not know keep working, so adding `replay` did not change `version`.
 
 ## Fields
 

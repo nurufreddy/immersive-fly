@@ -68,3 +68,32 @@ DELETE = object()
 )
 def test_broken_frames_are_rejected(path, value):
     assert errors(changed(path, value)) != []
+
+
+REPLAY = {
+    "log": "bridge-20261128T205555Z.jsonl",
+    "position_s": 83.2,
+    "duration_s": 778.5,
+}
+
+
+def test_a_replayed_frame_matches():
+    assert errors(changed(("replay",), dict(REPLAY))) == []
+
+
+@pytest.mark.parametrize(
+    "replay",
+    [
+        "yes",
+        {**REPLAY, "position_s": -1.0},
+        {**REPLAY, "speed": 2.0},
+        {key: value for key, value in REPLAY.items() if key != "log"},
+        {key: value for key, value in REPLAY.items() if key != "duration_s"},
+    ],
+)
+def test_broken_replay_keys_are_rejected(replay):
+    assert errors(changed(("replay",), replay)) != []
+
+
+def test_live_frames_have_no_replay_key():
+    assert "replay" not in frame()

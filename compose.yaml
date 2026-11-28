@@ -2,6 +2,7 @@
 # Start everything: docker compose up
 # Only the simulator: docker compose up sim
 # The cockpit display is at http://127.0.0.1:8080 once everything runs.
+# A recorded flight instead, with no simulator: docker compose up --scale replay=1 replay cockpit
 name: immersive-fly
 
 services:
@@ -37,12 +38,28 @@ services:
     build:
       context: ./ground/cockpit_display
     image: immersive-fly/cockpit:local
-    depends_on:
-      - bridge
+    # No depends_on: the page connects by itself, to the bridge or to fly-replay.
     ports:
       # The cockpit display: open http://127.0.0.1:8080 in a browser.
-      # The page connects to the bridge at ws://127.0.0.1:8765 from the browser.
+      # The page connects to ws://127.0.0.1:8765 from the browser.
       - "127.0.0.1:8080:8080"
+
+  # Plays a recorded flight instead of the live one (ground/bridge/README.md, "Replay").
+  # scale 0: "docker compose up" does not start it, and stops it if it runs, because it
+  # takes the bridge's port. Start it with the display, without the simulator and bridge:
+  #   docker compose up --scale replay=1 replay cockpit
+  replay:
+    build:
+      context: ./ground/bridge
+    image: immersive-fly/bridge:local # the bridge image, which has fly-replay
+    scale: 0
+    init: true # passes stop signals on, even while a long log is being read
+    entrypoint: ["fly-replay"]
+    command: ["--loop"] # the newest log with telemetry, again and again
+    ports:
+      - "127.0.0.1:8765:8765" # the bridge's port: the display cannot tell the difference
+    volumes:
+      - bridge-logs:/data/logs:ro
 
 volumes:
   # The bridge's JSONL logs. See ground/bridge/README.md to list or copy them.

@@ -44,10 +44,21 @@ def _number(field: dict, spec: str, scale: float = 1.0) -> str:
     return _show(field, text)
 
 
+def _clock(seconds: float) -> str:
+    whole = max(math.floor(seconds), 0)
+    hours, rest = divmod(whole, 3600)
+    minutes, secs = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
 def format_frame(frame: dict) -> str:
-    """One line for a telemetry frame."""
+    """One line for a telemetry frame. Frames from fly-replay start with REPLAY."""
     f = frame["fields"]
     link = "LINK LOST" if frame["link"]["lost"] else "link ok"
+    replay = frame.get("replay")
+    if replay is not None:
+        position = _clock(replay["position_s"])
+        link = f"REPLAY {position}/{_clock(replay['duration_s'])} | {link}"
     armed = {True: "armed", False: "disarmed", None: None}[f["armed"]["value"]]
     heading = f["heading_rad"]["value"]
     heading_text = (

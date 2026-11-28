@@ -23,6 +23,28 @@
       "enum": ["sitl", "vehicle"],
       "description": "What the bridge is connected to: the simulator or the real vehicle."
     },
+    "replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["log", "position_s", "duration_s"],
+      "description": "Only in frames from fly-replay, which plays a recorded bridge log. Live frames from the bridge do not have it. A display should say that it shows a recording.",
+      "properties": {
+        "log": {
+          "type": "string",
+          "description": "File name of the log being played, for example bridge-20261128T205555Z.jsonl."
+        },
+        "position_s": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds from the start of the log to the moment shown."
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds from the start of the log to the last message from the vehicle."
+        }
+      }
+    },
     "link": {
       "type": "object",
       "additionalProperties": false,

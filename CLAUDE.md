@@ -42,6 +42,7 @@ Docs, code comments, and commit messages are plain and direct. No em dashes or e
 - The SITL quadplane reports `MAV_TYPE_FIXED_WING` (ArduPlane default, `Q_MAV_TYPE 0`). ArduPilot accepts RC override and MANUAL_CONTROL only from the system ID in `MAV_GCS_SYSID` (default 255).
 - Our MAVLink tools use system ID 254 (component 25 for the bridge, 190 for `read-attitude`). 255 is QGroundControl.
 - The bridge serves telemetry frames on `ws://127.0.0.1:8765`, described by `interfaces/telemetry.schema.json`. Every outgoing MAVLink message goes through `VehicleLink.send()`, which applies the `sim_only` guard: an allowlist, with flight commands only on a confirmed simulator.
+- `fly-replay` (in `ground/bridge`) plays a bridge log into the same WebSocket. It only reads a file and has no MAVLink link. Its frames carry a `replay` key. In compose the `replay` service has `scale: 0`: `docker compose up --scale replay=1 replay cockpit`.
 - Request telemetry rates with `MAV_CMD_SET_MESSAGE_INTERVAL`. ArduPilot applies it only to the link it came in on and forgets it on reboot, so ask again on every new connection and after a reboot.
 - SI units in code. Angles stay in radians and become degrees only for display.
 - Every message passed between modules has a JSON Schema in `interfaces/`, and tests validate output against it.

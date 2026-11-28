@@ -13,6 +13,7 @@ dependencies = [
 fly-bridge = "fly_bridge.bridge:main"
 watch-telemetry = "fly_bridge.watch:main"
 read-attitude = "fly_bridge.read_attitude:main"
+fly-replay = "fly_bridge.replay:main"
 
 [dependency-groups]
 dev = [

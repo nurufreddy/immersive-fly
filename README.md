@@ -24,10 +24,10 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | Path | Contents | Arrives in |
 |---|---|---|
 | `sim/` | ArduPilot SITL (QuadPlane) in Docker | M1 |
-| `ground/bridge/` | Python service that owns the MAVLink link and sends telemetry to the other modules | M2, M3 |
+| `ground/bridge/` | Python service that owns the MAVLink link and sends telemetry to the other modules. `fly-replay` plays its logs back. | M2, M3, M5 |
 | `ground/cockpit_display/` | Browser HUD (TypeScript, Vite, canvas) | M4 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
-| `tools/` | Log replay and other dev tools | M5 |
+| `tools/` | Other dev tools | Later |
 | `vr_app/` | Quest app (Unity) | Later |
 | `chair/` | Motion chair interface (chair team) | Later |
 | `docs/` | Design notes and research | Any time |
@@ -66,6 +66,8 @@ docker compose up
 ```
 
 That starts the simulator, the telemetry bridge and the cockpit display. The first run builds the images, which takes 5 to 10 minutes. Open <http://127.0.0.1:8080> for the cockpit display ([ground/cockpit_display/README.md](ground/cockpit_display/README.md)). [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER: the display follows the flight.
+
+No simulator needed to see the display: `docker compose up --scale replay=1 replay cockpit` plays the newest recorded flight instead ("Replay a recorded flight" in [ground/bridge/README.md](ground/bridge/README.md)).
 
 To see the telemetry the bridge sends, run this in a second terminal ([ground/bridge/README.md](ground/bridge/README.md)):
 
