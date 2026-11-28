@@ -1,0 +1,77 @@
+# Immersive Fly
+
+Immersive Fly is a Kent State student team project. A student sits in a cockpit on the ground and flies a real small VTOL plane. A Meta Quest headset shows the drone's camera, the camera turns when the student's head turns, and a motion chair moves with the drone.
+
+The plane runs ArduPilot QuadPlane. This repo holds the software for the ground PC: telemetry, cockpit controls, the VR app, and head tracker motion compensation. Work starts in simulation with ArduPilot SITL. The real vehicle comes later.
+
+## How it fits together
+
+```text
+ArduPilot (SITL now, real VTOL later)
+        │  MAVLink
+        ▼
+ground/bridge  (one process owns the drone link)
+   ├── WebSocket → cockpit display (browser HUD)
+   ├── UDP       → VR app on the Quest (later)
+   ├── UDP       → motion chair (later, chair team)
+   └── file      → JSONL log of every message
+```
+
+QGroundControl connects to the drone on its own link, so flight safety never depends on our code.
+
+## Repo layout
+
+| Path | Contents | Arrives in |
+|---|---|---|
+| `sim/` | ArduPilot SITL (QuadPlane) in Docker | M1 |
+| `ground/bridge/` | Python service that owns the MAVLink link and sends telemetry to the other modules | M2, M3 |
+| `ground/cockpit_display/` | Browser HUD (TypeScript, Vite, canvas) | M4 |
+| `interfaces/` | JSON Schema for every message passed between modules | M3 |
+| `tools/` | Log replay and other dev tools | M5 |
+| `vr_app/` | Quest app (Unity) | Later |
+| `chair/` | Motion chair interface (chair team) | Later |
+| `docs/` | Design notes and research | Any time |
+
+## Roadmap
+
+Each milestone has a GitHub issue and merges through a pull request with CI passing. Progress lives in the GitHub milestones and issues.
+
+| Milestone | Goal | Done when |
+|---|---|---|
+| M0: Repo and dev environment | Starter files, CI, protected `main`, labels, milestones and issues | CI runs on a small test PR |
+| M1: SITL in Docker | ArduPlane SITL with the quadplane frame, built from a pinned release | `docker compose up sim` starts it and QGroundControl shows the plane |
+| M2: First MAVLink reader | A script that prints the flight mode and live attitude | Live attitude prints while the sim plane flies |
+| M3: Telemetry bridge | asyncio bridge: normalized state, staleness flags, link watchdog, JSONL log, schema, tests | It runs in compose, writes logs, and its tests pass in CI |
+| M4: Cockpit display | Canvas HUD fed over WebSocket | Flying in sim moves the HUD smoothly, and LINK LOST appears when the sim stops |
+| M5: Log replay | Play a JSONL log into the same WebSocket at real speed | The display works with SITL turned off |
+| M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | Agreed when M6 starts |
+
+Later, not scheduled yet: camera video and HUD in the Quest app, gimbal control with MAVLink Gimbal Protocol v2, head tracker motion compensation, and the chair interface.
+
+## Safety rules
+
+- The bridge never sends flight commands (arm, disarm, mode change, RC override, MANUAL_CONTROL, takeoff, mission upload) unless it is connected to SITL. A `sim_only` guard in the code enforces this, and a test covers it.
+- Head tracking never controls flight. It only moves the gimbal.
+- On real hardware, cockpit stick input goes through the safety pilot's radio trainer port, not through this code. That gets its own design review first.
+- No secrets in the repo.
+
+## Getting started
+
+Tools: git, Docker Desktop (it includes Docker Compose), and the GitHub CLI (`gh`). Later milestones add uv for Python (M2) and Node.js for the cockpit display (M4). When you open the folder in VS Code, it offers to install the recommended extensions.
+
+```bash
+git clone https://github.com/nurufreddy/immersive-fly.git
+cd immersive-fly
+```
+
+From M1 on, `docker compose up` starts the stack. Each folder's README has its own run and test steps.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers branches, commits, pull requests and CI.
+
+## Team
+
+- Manima Hamal (lead)
+- Lucky Sah
+- Freddy (ground software)

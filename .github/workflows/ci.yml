@@ -1,0 +1,65 @@
+# Immersive Fly CI.
+# "CI OK" is the only required check on main. When you add a job, add it to the needs list of ci-ok.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  repo-checks:
+    name: Repo checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: No em dashes or en dashes
+        run: |
+          # The writing style bans en dashes (U+2013) and em dashes (U+2014).
+          # git grep exits 0 when it finds a match, 1 when it finds none, and 2 or more on errors.
+          rc=0
+          LC_ALL=C git grep -n -I -F -e $'\xe2\x80\x93' -e $'\xe2\x80\x94' -- . ':!*.lock' ':!*package-lock.json' || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::Found em dashes or en dashes in the lines above. Use a comma, colon, period or parentheses instead."
+            exit 1
+          elif [ "$rc" -ne 1 ]; then
+            echo "::error::git grep failed with exit code $rc."
+            exit "$rc"
+          fi
+          echo "No em dashes or en dashes found."
+
+  # The one required check. It fails when any job in needs failed or was cancelled.
+  # Skipped jobs count as passed, so jobs that only run for some changes still work.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [repo-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check job results
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [ "$FAILED" = "true" ]; then
+            echo "::error::A required job failed or was cancelled. Open the failed job for details."
+            exit 1
+          fi
+          echo "All required jobs passed or were skipped."

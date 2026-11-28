@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "ms-python.python",
+    "charliermarsh.ruff",
+    "ms-azuretools.vscode-containers",
+    "docker.docker",
+    "editorconfig.editorconfig",
+    "github.vscode-github-actions"
+  ]
+}

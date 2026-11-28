@@ -1,0 +1,35 @@
+# Local kickoff file. CLAUDE.md carries the team rules.
+KICKOFF_PROMPT.md
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node and Vite
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Telemetry logs written at runtime. Test fixtures live under tests/fixtures/ and are tracked.
+logs/

@@ -1,0 +1,82 @@
+# Contributing
+
+## Flow
+
+1. Work starts from a GitHub issue with a label (`telemetry`, `controls`, `vr`, `chair`, `sim`, `docs`) and a milestone.
+2. Update `main` and create a branch:
+
+   ```bash
+   git checkout main
+   git pull
+   git checkout -b m1-sitl-docker
+   ```
+
+3. Commit in small steps, then push the branch:
+
+   ```bash
+   git push -u origin m1-sitl-docker
+   ```
+
+4. Open a pull request into `main`. Fill in the template, and link the issue with `Closes #<number>` so it closes on merge.
+5. Wait for CI to pass. `main` is protected: nobody pushes to it directly, and every change needs a pull request with passing CI.
+6. Merge with **Squash and merge**, then delete the branch on GitHub.
+7. Update your local copy:
+
+   ```bash
+   git checkout main
+   git pull
+   git branch -D m1-sitl-docker
+   ```
+
+   `-D` is needed because a squash merge creates a new commit, so git cannot tell that the branch was merged.
+
+## Branch names
+
+Lowercase words joined by hyphens.
+
+| Work | Pattern | Example |
+|---|---|---|
+| Milestone | `m<number>-<topic>` | `m1-sitl-docker` |
+| Bug fix | `fix-<topic>` | `fix-battery-unknown` |
+| Docs only | `docs-<topic>` | `docs-sim-ports` |
+
+## Commit messages
+
+- Write the subject as a command: "Add ArduPilot SITL quadplane in Docker", not "Added" or "Adds".
+- Start with a capital letter, skip the final period, and keep it under 72 characters.
+- If the change needs context, add a blank line and a short body that says what changed and why.
+
+## Pull requests
+
+- One topic per pull request. Smaller is easier to review.
+- Add or update tests with every code change.
+- Say how to test it.
+- Update the README of any folder you change, and CLAUDE.md if a team rule changes.
+
+## CI
+
+CI runs on every pull request and on every push to `main`. The `CI OK` job is the one required check: it passes only when every other job passed or was skipped. A new job only blocks merges after it is added to the `needs` list of `CI OK` in `.github/workflows/ci.yml`.
+
+Checks today:
+
+- Repo checks: no em dashes or en dashes in tracked text files.
+
+Python, web and Docker checks arrive with the milestones that add that code. Each folder's README lists the commands to run them locally.
+
+To look for em dashes and en dashes before you push (no output means none found):
+
+```bash
+git grep -n -I -F --untracked -e $'\xe2\x80\x93' -e $'\xe2\x80\x94' -- . ':!*.lock' ':!*package-lock.json'
+```
+
+## Safety rules
+
+These apply to every change. README.md has the full list.
+
+- Flight commands only go to SITL, through the `sim_only` guard.
+- Head tracking only moves the gimbal. It never controls flight.
+- No secrets in the repo. Keep them in a local `.env` file (git ignores it) and commit a `.env.example` with placeholder values.
+
+## Writing style
+
+Docs, code comments, and commit messages are plain and direct. No em dashes or en dashes. No hype.

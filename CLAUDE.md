@@ -1,0 +1,44 @@
+# CLAUDE.md
+
+Project memory for Claude Code sessions in this repo. Keep it short and current.
+
+## Project
+
+Immersive Fly is a Kent State student team project. A student sits in a ground cockpit and flies a real small VTOL plane running ArduPilot QuadPlane. A Meta Quest headset shows the drone camera, the camera follows the head, and a motion chair moves with the drone. This repo is the ground PC software: telemetry, cockpit controls, the VR app, and head tracker motion compensation. Work starts in ArduPilot SITL. README.md has the layout and the roadmap (M0 to M6). Background research goes in `docs/`.
+
+Architecture: ArduPilot (SITL now, real VTOL later) talks MAVLink to `ground/bridge`, the one process that owns the drone link. The bridge feeds the cockpit display over WebSocket, the VR app and the motion chair over UDP (later), and writes a JSONL log of every message. QGroundControl connects to the drone separately, so flight safety never depends on our code.
+
+## Safety rules (always apply)
+
+- The bridge never sends flight commands (arm, disarm, mode change, RC override, MANUAL_CONTROL, takeoff, mission upload) unless it is connected to SITL. The `sim_only` guard refuses them on any non-simulator connection and has a test. Never bypass or weaken it.
+- Head tracking never controls flight. It only moves the gimbal.
+- On real hardware, cockpit stick input goes through the safety pilot's radio trainer port, not through this code. It needs its own design review before any code is written.
+- Never put secrets in the repo.
+
+## How to work here
+
+- Write complete, working code with tests.
+- Readers may be new to drones, MAVLink, ArduPilot and VR. When code uses a concept that may be new (MAVLink, SITL, asyncio, Docker networking), explain it in 3 to 6 plain lines: what it is and why we need it. Then keep moving. No exercises, and don't wait for practice.
+- People do all git and GitHub writes. Do not run `git commit`, `git push`, or any `gh` command that changes GitHub. Read only commands such as `git status`, `git log`, `git diff` and `gh auth status` are fine. Give the exact commands or clicks instead.
+- Work one milestone at a time. After each one, give these, in this order, then wait for a go before the next milestone:
+  1. How to check it works: the exact command to run and what you should see.
+  2. Copy-ready git commands: branch, add, commit, push.
+  3. How to open the PR, with a title and description to paste: what changed, how to test it, which issue it closes.
+  4. What to do after CI passes: merge, then `git checkout main && git pull`.
+- When something breaks, fix it and say in one or two lines what caused it.
+- Verify ArduPilot and MAVLink details (messages, fields, units, ports, parameters) against current docs before relying on them. Pin versions.
+- No personal notes or learning logs in the repo. Everything in it is for the team.
+
+## Writing style
+
+Docs, code comments, and commit messages are plain and direct. No em dashes or en dashes (CI fails on them). No hype.
+
+## Tech conventions
+
+- `docker compose up` starts everything. Images must work on arm64 and amd64.
+- `ground/bridge/`: Python 3.12, uv, pymavlink, asyncio, websockets, pytest, ruff.
+- `ground/cockpit_display/`: TypeScript and Vite. Vite dev server for development, nginx container in compose.
+- SI units in code. Angles stay in radians and become degrees only for display.
+- Every message passed between modules has a JSON Schema in `interfaces/`, and tests validate output against it.
+- CI runs without SITL. Tests use recorded fixture messages.
+- CI is one workflow, `.github/workflows/ci.yml`. `CI OK` is the only required check on `main`, so add every new job to its `needs` list.
