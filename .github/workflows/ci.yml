@@ -73,16 +73,18 @@ jobs:
           changed="$(git diff --name-only HEAD^1 HEAD)"
           echo "Changed files:"
           echo "$changed"
-          # The images and the stack depend on sim/, ground/bridge/, compose.yaml and this workflow.
-          if grep -qE '^(sim/|ground/bridge/|compose\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+          # The images and the stack depend on sim/, ground/bridge/, ground/cockpit_display/,
+          # compose.yaml and this workflow.
+          if grep -qE '^(sim/|ground/bridge/|ground/cockpit_display/|compose\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
             echo "integration=true" >> "$GITHUB_OUTPUT"
           else
             echo "integration=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # Builds both images natively on amd64 and arm64, starts the stack in compose and
-  # checks it: the SITL smoke test, then the live bridge test and the bridge log.
-  # Layers are cached in GitHub Actions, so a rebuild only redoes what changed.
+  # Builds the images natively on amd64 and arm64, starts the stack in compose and
+  # checks it: the SITL smoke test, the live bridge test, the bridge log, and that nginx
+  # serves the cockpit display. Layers are cached in GitHub Actions, so a rebuild only
+  # redoes what changed.
   integration:
     name: Integration (${{ matrix.arch }})
     needs: changes
@@ -124,6 +126,16 @@ jobs:
           cache-from: type=gha,scope=bridge-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=bridge-${{ matrix.arch }},ignore-error=true
 
+      - name: Build the cockpit display image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ground/cockpit_display
+          load: true
+          tags: immersive-fly/cockpit:local
+          provenance: false
+          cache-from: type=gha,scope=cockpit-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=cockpit-${{ matrix.arch }},ignore-error=true
+
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
@@ -150,6 +162,31 @@ jobs:
         run: |
           docker compose exec -T bridge sh -c \
             'ls -l /data/logs; n=$(cat /data/logs/bridge-*.jsonl | wc -l); echo "$n records"; [ "$n" -gt 100 ]'
+
+      - name: Start the cockpit display
+        run: docker compose up --detach --no-build --pull never cockpit
+
+      - name: Check that nginx serves the cockpit display
+        run: |
+          url=http://127.0.0.1:8080
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 \
+            -o page.html "$url/"
+          grep -q '<title>Immersive Fly cockpit display</title>' page.html
+          # The page's script and stylesheet, with the types a browser needs.
+          script=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' page.html | sed -n 1p)
+          style=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.css' page.html | sed -n 1p)
+          [ -n "$script" ]
+          [ -n "$style" ]
+          check() {
+            got=$(curl --fail --silent --show-error -o /dev/null -w '%{content_type}' "$url$1")
+            echo "$1: $got"
+            case "$got" in "$2"*) ;; *) echo "::error::$1 has type $got, expected $2"; exit 1 ;; esac
+          }
+          check "$script" application/javascript
+          check "$style" text/css
+          font=$(curl --fail --silent --show-error "$url$style" | grep -oE '/assets/inter-latin-wght[A-Za-z0-9._-]+\.woff2' | sed -n 1p)
+          [ -n "$font" ]
+          check "$font" font/woff2
 
       - name: Logs
         if: always()
@@ -190,12 +227,47 @@ jobs:
       - name: Tests
         run: uv run pytest
 
+  # Checks and builds the cockpit display. It takes under a minute, so it runs on every change.
+  cockpit-display:
+    name: Cockpit display (web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: ground/cockpit_display
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ground/cockpit_display/.nvmrc
+          cache: npm
+          cache-dependency-path: ground/cockpit_display/package-lock.json
+
+      - name: Install the locked packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint and formatting
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
   # The one required check. It fails when any job in needs failed or was cancelled.
   # Skipped jobs count as passed, so jobs that only run for some changes still work.
   ci-ok:
     name: CI OK
     if: always()
-    needs: [repo-checks, changes, integration, bridge]
+    needs: [repo-checks, changes, integration, bridge, cockpit-display]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

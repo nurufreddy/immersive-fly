@@ -57,7 +57,7 @@ Later, not scheduled yet: camera video and HUD in the Quest app, gimbal control 
 
 ## Getting started
 
-Tools: git, Docker Desktop (it includes Docker Compose), the GitHub CLI (`gh`), uv (it runs the Python scripts), and QGroundControl. Node.js comes in with the cockpit display (M4). When you open the folder in VS Code, it offers to install the recommended extensions.
+Tools: git, Docker Desktop (it includes Docker Compose), the GitHub CLI (`gh`), uv (it runs the Python scripts), and QGroundControl. To work on the cockpit display you also need Node.js 24. When you open the folder in VS Code, it offers to install the recommended extensions.
 
 ```bash
 git clone https://github.com/nurufreddy/immersive-fly.git
@@ -65,7 +65,7 @@ cd immersive-fly
 docker compose up
 ```
 
-That starts the simulator and the telemetry bridge. The first run builds the simulator image, which takes 5 to 10 minutes. [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER.
+That starts the simulator, the telemetry bridge and the cockpit display. The first run builds the images, which takes 5 to 10 minutes. Open <http://127.0.0.1:8080> for the cockpit display ([ground/cockpit_display/README.md](ground/cockpit_display/README.md)). [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER: the display follows the flight.
 
 To see the telemetry the bridge sends, run this in a second terminal ([ground/bridge/README.md](ground/bridge/README.md)):
 
@@ -80,6 +80,7 @@ uv run watch-telemetry
 | TCP 5762 | Simulator, used by the bridge |
 | TCP 5763 | Simulator, spare for tools such as `read-attitude` |
 | 8765 | Bridge WebSocket telemetry (`ws://127.0.0.1:8765`) |
+| 8080 | Cockpit display (<http://127.0.0.1:8080>) |
 
 Each folder's README has its own run and test steps.
 

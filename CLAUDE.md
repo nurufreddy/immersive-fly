@@ -37,7 +37,7 @@ Docs, code comments, and commit messages are plain and direct. No em dashes or e
 
 - `docker compose up` starts everything. Images must work on arm64 and amd64.
 - `ground/bridge/`: Python 3.12, uv, pymavlink, asyncio, websockets, pytest, ruff.
-- `ground/cockpit_display/`: TypeScript and Vite. Vite dev server for development, nginx container in compose.
+- `ground/cockpit_display/`: TypeScript and Vite on Node 24, exact npm versions, Vitest, Biome (lint and format). A canvas HUD that only listens to the bridge. `src/theme.ts` holds the look, `src/config.ts` the behavior. Vite dev server on 127.0.0.1:5173, nginx (non-root) on 127.0.0.1:8080 in compose.
 - `sim/`: ArduPlane SITL with the quadplane frame, pinned release (see `sim/README.md`). TCP 5760 (SERIAL0) is for QGroundControl, 5762 (SERIAL1) for the bridge, 5763 (SERIAL2) spare. Each port takes one client at a time. Ports are published on 127.0.0.1 only; compose services use `sim:5762`.
 - The SITL quadplane reports `MAV_TYPE_FIXED_WING` (ArduPlane default, `Q_MAV_TYPE 0`). ArduPilot accepts RC override and MANUAL_CONTROL only from the system ID in `MAV_GCS_SYSID` (default 255).
 - Our MAVLink tools use system ID 254 (component 25 for the bridge, 190 for `read-attitude`). 255 is QGroundControl.
