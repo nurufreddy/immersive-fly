@@ -1,7 +1,8 @@
 """Print the flight mode and live attitude of an ArduPilot vehicle (milestone M2).
 
-Connects to the vehicle (by default the SITL bridge port, TCP 5762), waits for
-its HEARTBEAT, asks for ATTITUDE at a fixed rate on this link, and prints the
+Connects to the vehicle (by default the spare SITL port, TCP 5763, because the
+bridge uses 5762), waits for its HEARTBEAT, asks for ATTITUDE at a fixed rate on
+this link, and prints the
 flight mode, the armed state and the attitude in degrees. Run it from
 ground/bridge:
 
@@ -22,17 +23,13 @@ from pymavlink import mavutil
 
 from fly_bridge.attitude import AttitudeDegrees, attitude_degrees
 from fly_bridge.flight_mode import VehicleState, is_autopilot_heartbeat, vehicle_state
+from fly_bridge.link import READER_COMPONENT, connect
 
 _MAV = mavutil.mavlink
 
-DEFAULT_URL = "tcp:127.0.0.1:5762"
+DEFAULT_URL = "tcp:127.0.0.1:5763"
 DEFAULT_RATE_HZ = 5.0
 MAX_RATE_HZ = 50.0
-
-# Our MAVLink identity. QGroundControl is system 255, and ArduPilot only takes
-# stick input from that ID (parameter MAV_GCS_SYSID), so our tools use 254.
-SOURCE_SYSTEM = 254
-SOURCE_COMPONENT = _MAV.MAV_COMP_ID_MISSIONPLANNER  # 190, a ground station program
 
 HEARTBEAT_TIMEOUT_S = 3.0  # ArduPilot sends a HEARTBEAT every second
 ATTITUDE_TIMEOUT_S = 3.0
@@ -160,33 +157,6 @@ def stream(
             last_attitude = now
 
 
-def connect(url: str):
-    """Open a MAVLink connection that raises OSError when the link closes.
-
-    pymavlink's TCP link can reconnect by itself, but it then retries in a tight
-    loop that prints a line per try, and the new session never hears our rate
-    request. Here a closed link raises instead, so run() reconnects at its own
-    pace and asks for ATTITUDE again on every new connection.
-    """
-    try:
-        conn = mavutil.mavlink_connection(
-            url,
-            source_system=SOURCE_SYSTEM,
-            source_component=SOURCE_COMPONENT,
-            retries=0,  # one try per call; run() waits between tries
-        )
-    except ValueError as exc:
-        raise SystemExit(f"Cannot use {url}: {exc}") from exc
-
-    def closed() -> None:
-        raise ConnectionError("the connection was closed")
-
-    # pymavlink calls these on a TCP link when the other side closes or resets it.
-    conn.handle_eof = closed
-    conn.handle_disconnect = closed
-    return conn
-
-
 def run(url: str, rate_hz: float, count: int | None = None) -> None:
     """Connect, print, and reconnect when the link drops. Returns after `count` attitude lines."""
     printed = 0
@@ -194,7 +164,7 @@ def run(url: str, rate_hz: float, count: int | None = None) -> None:
         conn = None
         try:
             _print(f"Connecting to {url}")
-            conn = connect(url)
+            conn = connect(url, READER_COMPONENT)
             heartbeat = wait_for_autopilot(conn)
             target = (heartbeat.get_srcSystem(), heartbeat.get_srcComponent())
             vehicle = _enum_name("MAV_TYPE", heartbeat.type)
@@ -224,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--url",
         default=DEFAULT_URL,
-        help=f"MAVLink connection (default {DEFAULT_URL}, the SITL bridge port)",
+        help=f"MAVLink connection (default {DEFAULT_URL}, the spare SITL port)",
     )
     parser.add_argument(
         "--rate",

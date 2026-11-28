@@ -1,7 +1,5 @@
 import itertools
 import math
-import socket
-import threading
 
 import pytest
 from pymavlink import mavutil
@@ -207,44 +205,6 @@ def test_stream_reports_rate_request_result(capsys):
     link = FakeLink([heartbeat(18), ack, attitude(0.0, 0.0, 0.0)])
     ra.stream(link, VEHICLE, 5.0, count=1, clock=fake_clock())
     assert "ATTITUDE at 5 Hz: MAV_RESULT_ACCEPTED" in capsys.readouterr().out
-
-
-# Connection
-
-
-def test_connect_raises_when_the_other_side_closes():
-    # Like Docker's port forwarder while the simulator restarts: accept, then close.
-    with socket.create_server(("127.0.0.1", 0)) as server:
-        port = server.getsockname()[1]
-
-        def accept_and_close():
-            peer, _ = server.accept()
-            peer.close()
-
-        thread = threading.Thread(target=accept_and_close)
-        thread.start()
-        conn = ra.connect(f"tcp:127.0.0.1:{port}")
-        thread.join(timeout=5)
-        try:
-            with pytest.raises(ConnectionError):
-                conn.recv_match(blocking=True, timeout=2)
-        finally:
-            conn.close()
-
-
-def test_connect_refused_raises_once_without_retry_lines(capsys):
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    # Nothing listens on that port now.
-    with pytest.raises(OSError):
-        ra.connect(f"tcp:127.0.0.1:{port}")
-    assert capsys.readouterr().out == ""
-
-
-def test_connect_rejects_a_bad_url():
-    with pytest.raises(SystemExit, match="Cannot use tcp:localhost"):
-        ra.connect("tcp:localhost")
 
 
 # Command line
