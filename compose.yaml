@@ -1,6 +1,7 @@
 # Immersive Fly services.
 # Start everything: docker compose up
 # Only the simulator: docker compose up sim
+# The cockpit display is at http://127.0.0.1:8080 once everything runs.
 name: immersive-fly
 
 services:
@@ -31,6 +32,17 @@ services:
       - "127.0.0.1:8765:8765" # WebSocket telemetry for the cockpit display
     volumes:
       - bridge-logs:/data/logs
+
+  cockpit:
+    build:
+      context: ./ground/cockpit_display
+    image: immersive-fly/cockpit:local
+    depends_on:
+      - bridge
+    ports:
+      # The cockpit display: open http://127.0.0.1:8080 in a browser.
+      # The page connects to the bridge at ws://127.0.0.1:8765 from the browser.
+      - "127.0.0.1:8080:8080"
 
 volumes:
   # The bridge's JSONL logs. See ground/bridge/README.md to list or copy them.

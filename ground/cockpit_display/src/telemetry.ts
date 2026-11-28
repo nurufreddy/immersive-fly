@@ -1,0 +1,194 @@
+// Telemetry frames from the bridge (ground/bridge), version 1.
+// interfaces/telemetry.schema.json is the contract. tests/schema.test.ts checks that
+// readFrame accepts every frame the schema accepts and reads the same values.
+//
+// The reader is a little more lenient than the schema, so a small bridge change does not
+// blank the display: unknown keys are ignored, an unknown vtol_state or landed_state
+// becomes "undefined", and numbers are not range checked (the HUD wraps angles itself).
+
+export const FRAME_VERSION = 1;
+
+export const VTOL_STATES = [
+  "undefined",
+  "transition_to_fixed_wing",
+  "transition_to_multicopter",
+  "multicopter",
+  "fixed_wing",
+] as const;
+export type VtolState = (typeof VTOL_STATES)[number];
+
+export const LANDED_STATES = ["undefined", "on_ground", "in_air", "takeoff", "landing"] as const;
+export type LandedState = (typeof LANDED_STATES)[number];
+
+export type Source = "sitl" | "vehicle";
+
+/** One telemetry value. value is null when unknown. stale is true when it stopped updating. */
+export interface Field<T> {
+  readonly value: T | null;
+  readonly stale: boolean;
+}
+
+export interface Fields {
+  readonly roll_rad: Field<number>;
+  readonly pitch_rad: Field<number>;
+  readonly yaw_rad: Field<number>;
+  readonly roll_rate_rad_s: Field<number>;
+  readonly pitch_rate_rad_s: Field<number>;
+  readonly yaw_rate_rad_s: Field<number>;
+  readonly airspeed_m_s: Field<number>;
+  readonly groundspeed_m_s: Field<number>;
+  readonly climb_rate_m_s: Field<number>;
+  readonly heading_rad: Field<number>;
+  readonly throttle_percent: Field<number>;
+  readonly altitude_rel_m: Field<number>;
+  readonly battery_voltage_v: Field<number>;
+  readonly battery_current_a: Field<number>;
+  readonly battery_remaining_percent: Field<number>;
+  readonly flight_mode: Field<string>;
+  readonly armed: Field<boolean>;
+  readonly vtol_state: Field<VtolState>;
+  readonly landed_state: Field<LandedState>;
+}
+
+export interface Link {
+  /** The bridge has an open MAVLink connection. */
+  readonly connected: boolean;
+  /** No HEARTBEAT for more than 2 s, or none yet. */
+  readonly lost: boolean;
+  /** Seconds since the last HEARTBEAT, when the frame was sent. null before the first one. */
+  readonly heartbeat_age_s: number | null;
+}
+
+export interface TelemetryFrame {
+  readonly type: "telemetry";
+  readonly version: typeof FRAME_VERSION;
+  readonly time_monotonic_s: number;
+  readonly time_unix_s: number;
+  readonly source: Source;
+  readonly link: Link;
+  readonly fields: Fields;
+}
+
+export type ParseResult =
+  | { readonly ok: true; readonly frame: TelemetryFrame }
+  | { readonly ok: false; readonly error: string; readonly version: number | null };
+
+type Kind = "number" | "text" | "flag" | "vtol" | "landed";
+
+/** Every field, in the order of the schema's required list, and the type of its value. */
+const FIELD_KINDS = {
+  roll_rad: "number",
+  pitch_rad: "number",
+  yaw_rad: "number",
+  roll_rate_rad_s: "number",
+  pitch_rate_rad_s: "number",
+  yaw_rate_rad_s: "number",
+  airspeed_m_s: "number",
+  groundspeed_m_s: "number",
+  climb_rate_m_s: "number",
+  heading_rad: "number",
+  throttle_percent: "number",
+  altitude_rel_m: "number",
+  battery_voltage_v: "number",
+  battery_current_a: "number",
+  battery_remaining_percent: "number",
+  flight_mode: "text",
+  armed: "flag",
+  vtol_state: "vtol",
+  landed_state: "landed",
+} as const satisfies Record<keyof Fields, Kind>;
+
+export const FIELD_NAMES = Object.keys(FIELD_KINDS) as ReadonlyArray<keyof Fields>;
+
+/** Parse one WebSocket message from the bridge. */
+export function parseFrame(text: string): ParseResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return fail("not JSON");
+  }
+  return readFrame(data);
+}
+
+/** Check a decoded JSON value and return it as a frame. */
+export function readFrame(data: unknown): ParseResult {
+  if (!isRecord(data)) return fail("not a JSON object");
+  if (data.type !== "telemetry") return fail('type is not "telemetry"');
+  if (data.version !== FRAME_VERSION) {
+    const version = typeof data.version === "number" ? data.version : null;
+    return fail(`version is ${String(data.version)}, this display reads ${FRAME_VERSION}`, version);
+  }
+  if (!isTime(data.time_monotonic_s)) return fail("time_monotonic_s is not a time");
+  if (!isTime(data.time_unix_s)) return fail("time_unix_s is not a time");
+  if (data.source !== "sitl" && data.source !== "vehicle") return fail("source is unknown");
+
+  const link = data.link;
+  if (!isRecord(link)) return fail("link is missing");
+  if (typeof link.connected !== "boolean") return fail("link.connected is not a boolean");
+  if (typeof link.lost !== "boolean") return fail("link.lost is not a boolean");
+  const age = link.heartbeat_age_s;
+  if (age !== null && !isTime(age)) return fail("link.heartbeat_age_s is not a time");
+
+  const rawFields = data.fields;
+  if (!isRecord(rawFields)) return fail("fields is missing");
+  const fields: Record<string, Field<unknown>> = {};
+  for (const name of FIELD_NAMES) {
+    const field = readField(rawFields[name], FIELD_KINDS[name]);
+    if (field === null) return fail(`field ${name} is missing or has the wrong type`);
+    fields[name] = field;
+  }
+
+  return {
+    ok: true,
+    frame: {
+      type: "telemetry",
+      version: FRAME_VERSION,
+      time_monotonic_s: data.time_monotonic_s,
+      time_unix_s: data.time_unix_s,
+      source: data.source,
+      link: { connected: link.connected, lost: link.lost, heartbeat_age_s: age },
+      fields: fields as unknown as Fields,
+    },
+  };
+}
+
+function readField(raw: unknown, kind: Kind): Field<unknown> | null {
+  if (!isRecord(raw) || typeof raw.stale !== "boolean") return null;
+  const value = raw.value;
+  if (value === null) return { value: null, stale: raw.stale };
+  switch (kind) {
+    case "number":
+      return typeof value === "number" && Number.isFinite(value)
+        ? { value, stale: raw.stale }
+        : null;
+    case "text":
+      return typeof value === "string" ? { value, stale: raw.stale } : null;
+    case "flag":
+      return typeof value === "boolean" ? { value, stale: raw.stale } : null;
+    case "vtol":
+      return typeof value === "string"
+        ? { value: oneOf(VTOL_STATES, value), stale: raw.stale }
+        : null;
+    case "landed":
+      return typeof value === "string"
+        ? { value: oneOf(LANDED_STATES, value), stale: raw.stale }
+        : null;
+  }
+}
+
+function oneOf<T extends string>(allowed: readonly T[], value: string): T | "undefined" {
+  return (allowed as readonly string[]).includes(value) ? (value as T) : "undefined";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isTime(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function fail(error: string, version: number | null = null): ParseResult {
+  return { ok: false, error, version };
+}

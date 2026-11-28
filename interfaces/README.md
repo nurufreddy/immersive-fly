@@ -4,7 +4,7 @@ JSON Schemas for every message passed between modules. Code and tests check thei
 
 | File | Message | From | To |
 |---|---|---|---|
-| `telemetry.schema.json` | Telemetry frame | `ground/bridge`, over WebSocket, 20 per second | the cockpit display (M4), later the VR app and the chair |
+| `telemetry.schema.json` | Telemetry frame | `ground/bridge`, over WebSocket, 20 per second | the cockpit display (`ground/cockpit_display`), later the VR app and the chair |
 
 ## Telemetry frame (version 1)
 
