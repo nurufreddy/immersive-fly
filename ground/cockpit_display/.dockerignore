@@ -1,0 +1,8 @@
+# Not needed to build the image. npm ci installs node_modules inside the build.
+node_modules
+dist
+tests
+*.md
+hud.jpg
+Dockerfile
+.dockerignore

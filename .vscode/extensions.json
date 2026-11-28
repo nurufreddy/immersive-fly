@@ -2,6 +2,7 @@
   "recommendations": [
     "ms-python.python",
     "charliermarsh.ruff",
+    "biomejs.biome",
     "ms-azuretools.vscode-containers",
     "docker.docker",
     "editorconfig.editorconfig",
