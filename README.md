@@ -15,6 +15,7 @@ ground/bridge  (one process owns the drone link)
    ├── UDP       → VR app on the Quest (later)
    ├── UDP       → motion chair (later, chair team)
    ├── UDP       ← cockpit joystick, throttle and pedals (ground/controls, SITL only)
+   ├── UDP       ← head angles for the camera gimbal (fly-look now, Quest later; SITL only)
    └── file      → JSONL log of every message
 ```
 
@@ -27,7 +28,7 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | `sim/` | ArduPilot SITL (QuadPlane) in Docker | M1 |
 | `ground/bridge/` | Python service that owns the MAVLink link and sends telemetry to the other modules. `fly-replay` plays its logs back. | M2, M3, M5 |
 | `ground/cockpit_display/` | Browser HUD (TypeScript, Vite, canvas) | M4 |
-| `ground/controls/` | `fly-controls`: reads the cockpit joystick, throttle and pedals and sends them to the bridge, for the simulator | M6 |
+| `ground/controls/` | `fly-controls`: reads the cockpit joystick, throttle and pedals and sends them to the bridge, for the simulator. `fly-look`: the arrow keys as a stand-in head tracker. | M6, M7 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
 | `tools/` | Other dev tools | Later |
 | `vr_app/` | Quest app (Unity) | Later |
@@ -47,8 +48,9 @@ Each milestone has a GitHub issue and merges through a pull request with CI pass
 | M4: Cockpit display | Canvas HUD fed over WebSocket | Flying in sim moves the HUD smoothly, and LINK LOST appears when the sim stops |
 | M5: Log replay | Play a JSONL log into the same WebSocket at real speed | The display works with SITL turned off |
 | M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | A USB joystick flies the sim plane through the bridge, and unplugging a device gives control back to the radio within half a second, shown on the HUD |
+| M7: Gimbal in SITL | Head angles move a simulated camera gimbal (MAVLink Gimbal Protocol v2) through the bridge | The simulated gimbal follows head angles sent to the bridge and centers when they stop, and the HUD shows where the camera points |
 
-Later, not scheduled yet: camera video and HUD in the Quest app, gimbal control with MAVLink Gimbal Protocol v2, head tracker motion compensation, and the chair interface.
+Later, not scheduled yet: camera video and the HUD in the Quest app, head tracking from the Quest (it sends the same head angles as `fly-look`), head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
 
 ## Safety rules
 
@@ -69,7 +71,7 @@ docker compose up
 
 That starts the simulator, the telemetry bridge and the cockpit display. The first run builds the images, which takes 5 to 10 minutes. Open <http://127.0.0.1:8080> for the cockpit display ([ground/cockpit_display/README.md](ground/cockpit_display/README.md)). [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER: the display follows the flight.
 
-To fly the simulator with a USB joystick, throttle and pedals instead of QGroundControl's on-screen joystick, run fly-controls on your computer ([ground/controls/README.md](ground/controls/README.md)).
+To fly the simulator with a USB joystick, throttle and pedals instead of QGroundControl's on-screen joystick, run fly-controls on your computer. To turn the simulated camera, run fly-look and use the arrow keys ([ground/controls/README.md](ground/controls/README.md)).
 
 No simulator needed to see the display: `docker compose up --scale replay=1 replay cockpit` plays the newest recorded flight instead ("Replay a recorded flight" in [ground/bridge/README.md](ground/bridge/README.md)).
 
@@ -87,6 +89,7 @@ uv run watch-telemetry
 | TCP 5763 | Simulator, spare for tools such as `read-attitude` |
 | 8765 | Bridge WebSocket telemetry (`ws://127.0.0.1:8765`) |
 | UDP 8766 | Bridge, cockpit controls from fly-controls (simulator only) |
+| UDP 8767 | Bridge, head angles from fly-look or the Quest app (simulator only) |
 | 8080 | Cockpit display (<http://127.0.0.1:8080>) |
 
 Each folder's README has its own run and test steps.

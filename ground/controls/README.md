@@ -1,5 +1,10 @@
 # ground/controls
 
+Two programs that run on your computer and send cockpit input to the bridge, for the simulator only:
+
+- `fly-controls` (M6): the joystick, throttle and pedals fly the simulator.
+- `fly-look` (M7): the arrow keys stand in for head tracking until the Quest app exists. The camera gimbal follows them. See "Look around with fly-look" below.
+
 `fly-controls` reads the cockpit joystick, throttle and pedals, and sends their positions to the bridge 50 times per second. The bridge passes them to the simulator as RC overrides (M6). **SITL only**: the bridge sends stick input only to a confirmed simulator, and on the real aircraft it does not even listen for it. On the real aircraft, cockpit stick input will go through the safety pilot's radio trainer port, which needs its own design review first.
 
 ```text
@@ -101,6 +106,34 @@ fly-controls sends a packet 50 times per second, always with every configured de
 
 In the simulator, "the radio" is the simulator's own sticks: throttle at the bottom, the rest centered. In QHover the plane levels its wings, then sinks and lands.
 
+## Look around with fly-look (M7)
+
+On the real plane the camera will follow the pilot's head: the Quest headset tracks the head, and the camera gimbal turns with it. Until the Quest app exists, fly-look sends head angles from the arrow keys, in the same packets the Quest app will send ([interfaces/README.md](../../interfaces/README.md), "Head packet"). The bridge points the simulator's camera gimbal there. Head angles only move the gimbal. They never control flight.
+
+1. Start the simulator, the bridge and the display: `docker compose up` (repo root).
+2. In a second terminal:
+
+   ```bash
+   cd ground/controls
+   uv run fly-look
+   ```
+
+   ```text
+   Sending head angles to the bridge at 127.0.0.1:8767.
+   Looking 35° right, 20° down. Arrows turn your head, Space looks straight ahead, Q quits.
+   ```
+
+| Key | What it does |
+|---|---|
+| Left, Right | Turn the head 5 degrees. Holding the key keeps turning. |
+| Up, Down | Look up or down 5 degrees |
+| Space or C | Look straight ahead |
+| Q or Ctrl+C | Quit. The bridge centers the camera. |
+
+The cockpit display shows a green HEAD pill next to ARMED, and under the status chips a small dial with a cyan wedge toward where the camera points, with the angles in words. When fly-look quits or goes silent for half a second, the bridge centers the camera.
+
+fly-look reads the keys straight from the terminal, without Enter: with termios on macOS and Linux, with msvcrt on Windows. It needs a terminal, so it does not run in the background or with its input redirected. `--step 2` turns 2 degrees per press, and `--bridge host:port` (env `FLY_HEAD_ADDR`) sends to another bridge.
+
 ## Settings
 
 | Option | Environment variable | Default | Meaning |
@@ -120,9 +153,9 @@ uv run ruff format --check
 uv run pytest
 ```
 
-The tests need no joystick and no simulator. Pretend devices check the shaping (deadband, expo, PWM), the controls file and its error messages, reading devices, the failsafe when a device is unplugged and comes back, the packets against the schema, the 50 per second loop, and the "stopped" packets on Ctrl+C. One test starts the real pygame-ce backend with no devices. CI runs them in the `Controls (Python)` job.
+The tests need no joystick, no keyboard and no simulator. Pretend devices check the shaping (deadband, expo, PWM), the controls file and its error messages, reading devices, the failsafe when a device is unplugged and comes back, the packets against the schema, the 50 per second loop, and the "stopped" packets on Ctrl+C. One test starts the real pygame-ce backend with no devices. For fly-look they check the arrow keys from macOS, Linux and Windows terminals, the head turning and its limits, the 50 per second loop with its packets against the schema, and the "stopped" packets on Q and Ctrl+C. One test types arrow keys into a real pseudo-terminal. CI runs them in the `Controls (Python)` job.
 
-`ground/bridge/tests/test_live_controls.py` checks the whole path on a running stack: packets like fly-controls sends go to the bridge, and the simulator's own RC channels show the sticks, then the release.
+`ground/bridge/tests/test_live_controls.py` checks the whole path on a running stack: packets like fly-controls sends go to the bridge, and the simulator's own RC channels show the sticks, then the release. `ground/bridge/tests/test_live_head.py` does the same for head packets and the simulated gimbal.
 
 ## Files
 
@@ -133,7 +166,8 @@ The tests need no joystick and no simulator. Pretend devices check the shaping (
 | `src/fly_controls/config.py` | Reads and checks the controls file |
 | `src/fly_controls/reader.py` | Devices to RC channel values, and the failsafe |
 | `src/fly_controls/shaping.py` | Invert, deadband, expo, and PWM |
-| `src/fly_controls/packets.py` | The packets for the bridge |
+| `src/fly_controls/packets.py` | The packets for the bridge: controls and head |
+| `src/fly_controls/look.py` | `fly-look`: the arrow keys as a stand-in head tracker |
 | `controls.example.toml` | The layout to copy to `controls.toml` |
 | `tests/` | The tests |
 
@@ -147,3 +181,5 @@ The tests need no joystick and no simulator. Pretend devices check the shaping (
 - **Arming fails with "Throttle (RC3) is not neutral"**: pull the throttle lever all the way back. If it is back already, the throttle channel needs `invert` changed: `--monitor` should show +1 at the back.
 - **fly-controls says "Sticks active" but the display shows no STICKS**: the bridge does not get the packets. Check that it runs (`docker compose ps`) with `FLY_SOURCE: sitl`, and that `docker compose ps` lists `127.0.0.1:8766->8766/udp` for it.
 - **The display shows `CONTROLS LOST` with `Waiting for a confirmed simulator`**: the bridge just connected to the simulator, or lost it. The sticks start working a second or so after the link is back.
+- **fly-look says `run it in a terminal`**: its input is not a terminal, for example it was started from a script. Start it in a terminal window.
+- **The camera does not move with fly-look**: check that the bridge runs with `FLY_SOURCE: sitl` and that `docker compose ps` lists `127.0.0.1:8767->8767/udp` for it. The display's HEAD pill is green when the bridge gets the head angles.

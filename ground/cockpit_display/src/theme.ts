@@ -7,10 +7,11 @@
 // Color has a meaning, so it is used sparingly:
 //   white      instruments and values
 //   grey       values that stopped updating (stale), or an instrument with no data
-//   green      motors armed (on, like a switch), link ok, cockpit sticks flying
+//   green      on: motors armed (like a switch), link ok, sticks and head tracking in use
 //   amber      caution: battery low
-//   red        warning: link lost, no bridge, battery critical, controls lost
-//   cyan       information: connected to the simulator, or playing a recording
+//   red        warning: link lost, no bridge, battery critical, sticks or head tracking lost
+//   cyan       information: connected to the simulator, playing a recording, where the
+//              camera points
 
 export const theme = {
   font: {
@@ -74,6 +75,7 @@ export const theme = {
     alertDetail: [1.95, 500],
     replay: [1.55, 500],
     notice: [1.6, 500],
+    camera: [1.6, 500],
   },
   /** Extra space between letters of the small capital captions, in em. */
   captionTracking: 0.14,
@@ -102,6 +104,7 @@ export const theme = {
     replayWidth: 64,
     replayHeight: 3.6,
     noticeHeight: 4.2, // CONTROLS LOST, above the bottom row
+    cameraHeight: 2.6, // where the camera points, under the status chips
     radius: { glass: 1.5, readout: 1.2, chip: 1.8, alert: 2.6 },
     line: { hairline: 0.12, thin: 0.2, regular: 0.3, symbol: 0.32 },
   },
@@ -123,6 +126,7 @@ export const theme = {
     attitudeSmoothS: 0.06,
     headingSmoothS: 0.09,
     tapeSmoothS: 0.12,
+    cameraSmoothS: 0.1,
     alertPulseHz: 0.75,
   },
 } as const;

@@ -7,7 +7,9 @@ import { FIELD_NAMES, type Fields } from "../src/telemetry";
 /**
  * Frames the bridge sent during a SITL flight: QHOVER takeoff to 9 m, banks of 16 degrees
  * each way, a turn through north, a climb, then the simulator was stopped (LINK LOST).
- * Every fourth frame, so 5 per second. See README.md.
+ * Every fourth frame, so 5 per second. Recorded before the simulator had a gimbal, so the
+ * two gimbal fields are null and stale, as the bridge sends them for a vehicle without one.
+ * See README.md.
  */
 export const FIXTURE_PATH = fileURLToPath(
   new URL("./fixtures/sitl_hover_flight.frames.jsonl", import.meta.url),
@@ -49,6 +51,8 @@ const DEFAULTS: Record<FieldName, unknown> = {
   armed: false,
   vtol_state: "multicopter",
   landed_state: "on_ground",
+  gimbal_pitch_rad: null,
+  gimbal_yaw_rad: null,
 };
 
 export interface FrameOptions {
@@ -61,6 +65,8 @@ export interface FrameOptions {
   readonly replay?: { log: string; position_s: number; duration_s: number };
   /** Adds the "controls" key that a bridge connected to SITL puts in its frames. */
   readonly controls?: { state: "active" | "lost" | "off"; detail: string | null };
+  /** Adds the "head" key that a bridge connected to SITL puts in its frames. */
+  readonly head?: { state: "active" | "lost" | "off"; detail: string | null };
 }
 
 /** A frame as the bridge would send it, as a plain object. Valid against the schema. */
@@ -84,6 +90,7 @@ export function makeFrame(options: FrameOptions = {}): Record<string, unknown> {
     fields,
     ...(options.replay === undefined ? {} : { replay: { ...options.replay } }),
     ...(options.controls === undefined ? {} : { controls: { ...options.controls } }),
+    ...(options.head === undefined ? {} : { head: { ...options.head } }),
   };
 }
 

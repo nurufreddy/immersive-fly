@@ -28,6 +28,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     FLY_WS_HOST=0.0.0.0 \
     FLY_CONTROLS_HOST=0.0.0.0 \
+    FLY_HEAD_HOST=0.0.0.0 \
     FLY_LOG_DIR=/data/logs
-EXPOSE 8765 8766/udp
+EXPOSE 8765 8766/udp 8767/udp
 ENTRYPOINT ["fly-bridge"]

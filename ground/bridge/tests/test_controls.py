@@ -11,11 +11,11 @@ import signal
 import socket
 
 import pytest
-from helpers import REPO, schema_validator
+from helpers import REPO, FakeLink, confirmed_guard, schema_validator
 from jsonschema import Draft202012Validator
 from websockets.asyncio.client import connect
 
-from fly_bridge import controls
+from fly_bridge import controls, udp_input
 from fly_bridge.bridge import parse_args, run_bridge
 from fly_bridge.controls import (
     IGNORE,
@@ -125,28 +125,6 @@ def test_other_data_is_refused(data):
 
 
 # The forwarder
-
-
-class FakeLink:
-    """Stands in for VehicleLink: records what it sends, through a real guard."""
-
-    def __init__(self, guard: SimOnlyGuard, target=VEHICLE, fail=None) -> None:
-        self.guard = guard
-        self.target = target
-        self.fail = fail
-        self.sent = []
-
-    def send(self, msg) -> None:
-        self.guard.check(msg)
-        if self.fail is not None:
-            raise self.fail
-        self.sent.append(msg)
-
-
-def confirmed_guard(source="sitl") -> SimOnlyGuard:
-    guard = SimOnlyGuard(source)
-    guard.confirm_simulator("SIM_SPEEDUP")
-    return guard
 
 
 def channels_of(msg) -> list[int]:
@@ -305,14 +283,14 @@ def test_packets_arrive_over_udp():
             sock.sendto(b"not a packet", ("127.0.0.1", port))
             sock.sendto(encode(packet_dict()), ("127.0.0.1", port))
             for _ in range(100):
-                if fw._latest is not None:
+                if fw.latest is not None:
                     break
                 await asyncio.sleep(0.01)
         transport.close()
         return fw
 
     fw = asyncio.run(scenario())
-    assert fw._latest == packet()
+    assert fw.latest == packet()
 
 
 def free_port() -> int:
@@ -336,6 +314,8 @@ def test_a_vehicle_bridge_does_not_listen_for_controls(tmp_path, caplog):
             str(tmp_path),
             "--controls-port",
             "0",
+            "--head-port",
+            "0",
         ],
         env={},
     )
@@ -355,7 +335,7 @@ def test_a_vehicle_bridge_does_not_listen_for_controls(tmp_path, caplog):
     frame, exit_code = asyncio.run(scenario())
     assert exit_code == 0
     assert "controls" not in frame
-    assert "Cockpit controls are off" in caplog.text
+    assert "Cockpit controls and head tracking are off" in caplog.text
     assert "Cockpit controls on udp" not in caplog.text
 
 
@@ -374,6 +354,8 @@ def test_a_controls_port_in_use_stops_the_bridge_cleanly(tmp_path, caplog):
                 str(tmp_path),
                 "--controls-port",
                 str(taken.getsockname()[1]),
+                "--head-port",
+                "0",
             ],
             env={},
         )
@@ -420,7 +402,7 @@ def test_the_log_says_why_in_whole_sentences(caplog):
         in caplog.text
     )
     assert (
-        controls._sentence("No input from fly-controls.")
+        udp_input.sentence("No input from fly-controls.")
         == "No input from fly-controls."
     )
-    assert controls._sentence(None) == "No reason given."
+    assert udp_input.sentence(None) == "No reason given."

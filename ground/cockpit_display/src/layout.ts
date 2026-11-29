@@ -1,6 +1,7 @@
 // Where everything goes, for a window of a given size in CSS pixels.
 //
 //   mode (top left)          heading tape             status chips (top right)
+//                                                     camera direction
 //
 //        AIRSPEED                                          ALTITUDE
 //   | |  speed tape  |     roll scale, horizon,     |  altitude tape  | |
@@ -39,6 +40,8 @@ export interface Layout {
   readonly ladderHalfRange: number;
   readonly mode: Rect;
   readonly status: Rect;
+  /** Where the camera points, right aligned under the status chips. */
+  readonly camera: Rect;
   readonly heading: Rect;
   readonly speedTape: Rect;
   readonly altitudeTape: Rect;
@@ -98,6 +101,9 @@ export function computeLayout(width: number, height: number): Layout {
     mode = rect(margin, margin, sideWidth, TOP_HEIGHT * u);
     status = rect(heading.x + heading.w + sideGap, margin, sideWidth, s.chipHeight * u);
   }
+
+  // The camera line sits under the chips, inside the height of the mode block.
+  const camera = rect(status.x, status.y + status.h + 1.4 * u, status.w, s.cameraHeight * u);
 
   // Bottom row.
   const bottom = rect(
@@ -181,6 +187,7 @@ export function computeLayout(width: number, height: number): Layout {
     ladderHalfRange,
     mode,
     status,
+    camera,
     heading,
     speedTape,
     altitudeTape,

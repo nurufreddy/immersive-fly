@@ -8,12 +8,19 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from pymavlink import mavutil
 
+from fly_bridge.guard import SimOnlyGuard
+
 M = mavutil.mavlink
 TESTS = Path(__file__).parent
 REPO = TESTS.parents[2]
 SCHEMA_PATH = REPO / "interfaces" / "telemetry.schema.json"
 # Recorded by the bridge from SITL: QHOVER, arm, climb to 8.6 m. 10 s, 451 records.
 TAKEOFF_FIXTURE = TESTS / "fixtures" / "sitl_qhover_takeoff.jsonl"
+# Recorded by the bridge from SITL with its simulated gimbal (M7), during the live head
+# test: the camera turned to 35 degrees right and 20 down, was centered when the head
+# angles stopped, turned the other way, and was centered again. 3.2 s, 218 records:
+# the telemetry the bridge uses, and the GIMBAL_MANAGER_SET_PITCHYAW messages it sent.
+GIMBAL_FIXTURE = TESTS / "fixtures" / "sitl_gimbal_head.jsonl"
 VEHICLE = (1, 1)
 
 
@@ -71,3 +78,25 @@ def attitude_fields(roll=0.0, pitch=0.0, yaw=0.0, boot_ms=1000) -> dict:
         "pitchspeed": 0.0,
         "yawspeed": 0.0,
     }
+
+
+class FakeLink:
+    """Stands in for VehicleLink: records what it sends, through a real guard."""
+
+    def __init__(self, guard: SimOnlyGuard, target=VEHICLE, fail=None) -> None:
+        self.guard = guard
+        self.target = target
+        self.fail = fail
+        self.sent = []
+
+    def send(self, msg) -> None:
+        self.guard.check(msg)
+        if self.fail is not None:
+            raise self.fail
+        self.sent.append(msg)
+
+
+def confirmed_guard(source="sitl") -> SimOnlyGuard:
+    guard = SimOnlyGuard(source)
+    guard.confirm_simulator("SIM_SPEEDUP")
+    return guard

@@ -30,7 +30,9 @@ from dataclasses import dataclass
 
 from pymavlink import mavutil
 
+from fly_bridge import udp_input
 from fly_bridge.guard import FlightCommandRefused
+from fly_bridge.udp_input import MAX_PACKET_BYTES, PacketOrder, as_int, sentence
 
 _MAV = mavutil.mavlink
 log = logging.getLogger(__name__)
@@ -44,7 +46,6 @@ IGNORE = 65535
 RELEASE = 0
 SEND_RATE_HZ = 50.0
 STALE_AFTER_S = 0.5
-MAX_PACKET_BYTES = 2048
 STATES = ("active", "failsafe", "stopped")
 KEYS = frozenset(
     {"type", "version", "session", "sequence", "state", "channels", "detail"}
@@ -63,17 +64,6 @@ class ControlsPacket:
     detail: str | None
 
 
-def _as_int(value: object) -> int | None:
-    """A whole number as an int, like JSON Schema: 1500 and 1500.0 yes; True, 1500.5 no."""
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return value
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
-    return None
-
-
 def parse_controls(data: bytes) -> ControlsPacket | None:
     """A packet from fly-controls, or None if it is not a valid one (see the schema)."""
     if len(data) > MAX_PACKET_BYTES:
@@ -84,9 +74,9 @@ def parse_controls(data: bytes) -> ControlsPacket | None:
         return None
     if not isinstance(raw, dict) or set(raw) != KEYS:
         return None
-    if raw["type"] != "controls" or _as_int(raw["version"]) != 1:
+    if raw["type"] != "controls" or as_int(raw["version"]) != PACKET_VERSION:
         return None
-    session, sequence, state = raw["session"], _as_int(raw["sequence"]), raw["state"]
+    session, sequence, state = raw["session"], as_int(raw["sequence"]), raw["state"]
     if not isinstance(session, str) or not 1 <= len(session) <= 64:
         return None
     if sequence is None or sequence < 0 or state not in STATES:
@@ -98,7 +88,7 @@ def parse_controls(data: bytes) -> ControlsPacket | None:
         if value is None:
             channels.append(None)
             continue
-        number = _as_int(value)
+        number = as_int(value)
         if number is None or not PWM_MIN <= number <= PWM_MAX:
             return None
         channels.append(number)
@@ -128,31 +118,30 @@ class ControlsForwarder:
         self._guard = guard
         self._clock = clock
         self._stale_after_s = stale_after_s
-        self._latest: ControlsPacket | None = None
-        self._received_at = 0.0
+        self._order = PacketOrder()
         self._overriding: frozenset[int] = frozenset()  # channel indexes 0 to 7
         self.state = "off"
         self.detail: str | None = None
-        self.ignored = 0
+
+    @property
+    def latest(self) -> ControlsPacket | None:
+        """The newest packet taken, or None before the first one."""
+        return self._order.latest
+
+    @property
+    def ignored(self) -> int:
+        """Packets dropped because they were late or repeated."""
+        return self._order.ignored
 
     def status(self) -> dict:
         return {"state": self.state, "detail": self.detail}
 
     def receive(self, packet: ControlsPacket, now: float | None = None) -> None:
-        latest = self._latest
-        if (
-            latest is not None
-            and latest.session == packet.session
-            and packet.sequence <= latest.sequence
-        ):
-            self.ignored += 1  # late or repeated
-            return
-        self._latest = packet
-        self._received_at = self._clock() if now is None else now
+        self._order.take(packet, self._clock() if now is None else now)
 
     def tick(self, now: float | None = None) -> None:
         now = self._clock() if now is None else now
-        packet = self._latest
+        packet = self._order.latest
         if packet is None:
             return
         if packet.state == "stopped":
@@ -163,7 +152,7 @@ class ControlsForwarder:
             self._release()
             self._set("lost", packet.detail or "A control device is missing.")
             return
-        if now - self._received_at > self._stale_after_s:
+        if now - self._order.received_at > self._stale_after_s:
             self._release()
             self._set("lost", SILENT)
             return
@@ -188,17 +177,7 @@ class ControlsForwarder:
         self._release()
 
     async def run(self, rate_hz: float = SEND_RATE_HZ) -> None:
-        loop = asyncio.get_running_loop()
-        interval = 1.0 / rate_hz
-        next_time = loop.time()
-        while True:
-            self.tick()
-            next_time += interval
-            delay = next_time - loop.time()
-            if delay < 0:
-                next_time = loop.time()
-                delay = 0.0
-            await asyncio.sleep(delay)
+        await udp_input.repeat(self.tick, rate_hz)
 
     def _release(self) -> None:
         if not self._overriding:
@@ -227,37 +206,11 @@ class ControlsForwarder:
         elif state == "lost":
             log.warning(
                 "Cockpit controls lost: %s Control is back with the radio.",
-                _sentence(detail),
+                sentence(detail),
             )
         else:
             log.info("Cockpit controls off: %s", detail)
         self.state, self.detail = state, detail
-
-
-def _sentence(text: str | None) -> str:
-    """A reason as a sentence: "Unplugged: Extreme 3D" becomes "Unplugged: Extreme 3D."."""
-    text = (text or "").strip()
-    if not text:
-        return "No reason given."
-    return text if text.endswith((".", "!", "?")) else f"{text}."
-
-
-class _ControlsProtocol(asyncio.DatagramProtocol):
-    def __init__(
-        self, forwarder: ControlsForwarder, clock: Callable[[], float]
-    ) -> None:
-        self._forwarder = forwarder
-        self._clock = clock
-        self.invalid = 0
-
-    def datagram_received(self, data: bytes, addr) -> None:
-        packet = parse_controls(data)
-        if packet is None:
-            self.invalid += 1
-            if self.invalid == 1:
-                log.warning("Ignoring a packet on the controls port that is not valid.")
-            return
-        self._forwarder.receive(packet, self._clock())
 
 
 async def listen(
@@ -267,10 +220,12 @@ async def listen(
     clock: Callable[[], float] = time.monotonic,
 ) -> asyncio.DatagramTransport:
     """Listen for controls packets on UDP. Returns the transport; close it to stop."""
-    loop = asyncio.get_running_loop()
-    transport, _ = await loop.create_datagram_endpoint(
-        lambda: _ControlsProtocol(forwarder, clock), local_addr=(host, port)
+    return await udp_input.listen(
+        host,
+        port,
+        parse_controls,
+        forwarder.receive,
+        name="controls",
+        label="Cockpit controls",
+        clock=clock,
     )
-    real_port = transport.get_extra_info("sockname")[1]
-    log.info("Cockpit controls on udp://%s:%d (SITL only)", host, real_port)
-    return transport

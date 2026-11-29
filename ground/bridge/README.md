@@ -4,11 +4,13 @@ Python code on the ground PC that talks MAVLink to the vehicle.
 
 | Command | What it does |
 |---|---|
-| `fly-bridge` | The telemetry bridge (M3). One process owns the link to the vehicle, keeps the latest telemetry, sends it over WebSocket 20 times per second, and logs every MAVLink message. In the simulator it also takes the cockpit sticks from fly-controls (M6). |
+| `fly-bridge` | The telemetry bridge (M3). One process owns the link to the vehicle, keeps the latest telemetry, sends it over WebSocket 20 times per second, and logs every MAVLink message. In the simulator it also takes the cockpit sticks from fly-controls (M6) and points the camera gimbal where the pilot looks (M7). |
 | `watch-telemetry` | Prints the bridge's telemetry once per second. |
 | `read-attitude` | The M2 reader. Connects straight to the vehicle and prints the mode and attitude. |
 
 You need [uv](https://docs.astral.sh/uv/). The first `uv run` creates `.venv` here with Python 3.12 and the exact package versions in `uv.lock`.
+
+The bridge speaks MAVLink 2 with ArduPilot's message set. MAVLink 2 is needed for messages with IDs above 255, such as the gimbal messages. pymavlink picks the version once, when it is first imported, so `src/fly_bridge/__init__.py` sets it before anything else imports pymavlink.
 
 ## Run the bridge
 
@@ -23,6 +25,7 @@ That starts the simulator and the bridge. The bridge connects to the simulator a
 ```text
 16:24:37 INFO Source: sitl. Logging to /data/logs/bridge-20261128T162437Z.jsonl
 16:24:37 INFO Cockpit controls on udp://0.0.0.0:8766 (SITL only)
+16:24:37 INFO Head tracking on udp://0.0.0.0:8767 (SITL only)
 16:24:37 INFO WebSocket telemetry on ws://0.0.0.0:8765
 16:24:37 INFO Connected to tcp:sim:5762
 16:24:37 INFO Vehicle: system 1, component 1
@@ -67,17 +70,19 @@ Its logs then go to `ground/bridge/logs/`, which git ignores.
 | `--log-dir` | `FLY_LOG_DIR` | `./logs` | Log folder. The Docker image sets `/data/logs`. |
 | `--controls-host` | `FLY_CONTROLS_HOST` | `127.0.0.1` | UDP address for cockpit controls, SITL only. The Docker image sets `0.0.0.0`. |
 | `--controls-port` | `FLY_CONTROLS_PORT` | `8766` | UDP port for cockpit controls |
+| `--head-host` | `FLY_HEAD_HOST` | `127.0.0.1` | UDP address for head tracking, SITL only. The Docker image sets `0.0.0.0`. |
+| `--head-port` | `FLY_HEAD_PORT` | `8767` | UDP port for head tracking |
 
 ## What the bridge does
 
 1. Connects to the vehicle, and reconnects every 2 seconds when the link drops.
 2. Follows the first ArduPilot autopilot that sends a HEARTBEAT (system 1, component 1 in SITL). Messages from other senders are logged but not used.
-3. Asks for ATTITUDE at 20 Hz, VFR_HUD and GLOBAL_POSITION_INT at 10 Hz, and SYS_STATUS and EXTENDED_SYS_STATE at 2 Hz, with `MAV_CMD_SET_MESSAGE_INTERVAL`. ArduPilot applies this to the bridge's link only. The bridge asks again whenever the link comes up, after a vehicle restart, and when ATTITUDE stops for 3 seconds.
+3. Asks for ATTITUDE at 20 Hz, VFR_HUD, GLOBAL_POSITION_INT and GIMBAL_DEVICE_ATTITUDE_STATUS at 10 Hz, and SYS_STATUS and EXTENDED_SYS_STATE at 2 Hz, with `MAV_CMD_SET_MESSAGE_INTERVAL`. A vehicle without a camera gimbal accepts the gimbal request and sends nothing, so the gimbal fields stay `null`. ArduPilot applies this to the bridge's link only. The bridge asks again whenever the link comes up, after a vehicle restart, and when ATTITUDE stops for 3 seconds.
 4. Keeps the telemetry state in SI units ([interfaces/README.md](../../interfaces/README.md)).
 5. Sends a frame over WebSocket 20 times per second. A new client gets the latest frame right away. A client that falls more than about 2 seconds behind skips frames until it catches up.
 6. Writes every message, in and out, to a JSONL log.
-7. With `--source sitl`, passes the cockpit sticks from fly-controls to the simulator ("Cockpit controls" below). With `--source vehicle` it does not even listen for them.
-8. Stops cleanly on Ctrl+C or `docker compose stop` (SIGTERM). In the simulator it gives the sticks back to the radio first.
+7. With `--source sitl`, passes the cockpit sticks from fly-controls to the simulator ("Cockpit controls" below), and points the camera gimbal where the pilot looks ("Head tracking" below). With `--source vehicle` it does not even listen for them.
+8. Stops cleanly on Ctrl+C or `docker compose stop` (SIGTERM). In the simulator it gives the sticks back to the radio and centers the camera first.
 
 The frame format is in [interfaces/telemetry.schema.json](../../interfaces/telemetry.schema.json), explained in [interfaces/README.md](../../interfaces/README.md).
 
@@ -87,7 +92,7 @@ Every message the bridge sends goes through `SimOnlyGuard` (`src/fly_bridge/guar
 
 Flight commands are allowed only when the bridge runs with `--source sitl` **and** the vehicle proves it is a simulator by answering a read of `SIM_SPEEDUP`, a parameter that only ArduPilot SITL has. The proof is checked again every time the link comes up. A refused message raises an error and is logged with `"allowed": false`.
 
-Since M6 the bridge also sends RC_CHANNELS_OVERRIDE with the cockpit sticks. That is a flight command, so the guard lets it through only to a confirmed simulator.
+Since M6 the bridge also sends RC_CHANNELS_OVERRIDE with the cockpit sticks, and since M7 GIMBAL_MANAGER_SET_PITCHYAW with the head angles. Neither is a telemetry request, so the guard lets them through only to a confirmed simulator.
 
 ## Cockpit controls (M6)
 
@@ -112,6 +117,27 @@ Its log lines:
 ArduPilot takes stick input only from the ground station system IDs set in `MAV_GCS_SYSID` and `MAV_GCS_SYSID_HI`. Our simulator sets them to 254 to 255 ([sim/immersive-fly.parm](../../sim/immersive-fly.parm)), so it takes the bridge's sticks (254) and QGroundControl's (255).
 
 On the real aircraft, cockpit stick input goes through the safety pilot's radio trainer port, not through this code. That needs its own design review first.
+
+## Head tracking (M7)
+
+The head tracker sends where the pilot looks to the bridge on UDP 8767, 50 times per second ([interfaces/README.md](../../interfaces/README.md), "Head packet"). Today that is fly-look, the arrow keys in a terminal ([ground/controls](../controls/README.md)). Later it will be the Quest app. The bridge points the camera gimbal there with `GIMBAL_MANAGER_SET_PITCHYAW`, a MAVLink Gimbal Protocol v2 message: ArduPilot is the gimbal manager and passes the angles on to the gimbal. Head angles only move the gimbal. They never control flight.
+
+What the bridge does with the packets (`src/fly_bridge/head.py`):
+
+- It sends the newest head angles 50 times per second. Yaw is relative to the nose, so the camera turns with the plane like a head in the cockpit. Pitch is relative to the horizon, because the gimbal holds it level.
+- It centers the camera (the `NEUTRAL` flag) once when the head tracker reports a lost head or stops, and when no packet came for 0.5 s. The gimbal would otherwise stay where it last pointed: checked on ArduPlane 4.7.3, it holds its angles when messages stop.
+- It sends nothing until the simulator is confirmed, and ignores packets that do not match `interfaces/head.schema.json`.
+- It puts the state in every telemetry frame as `head`: `active`, `lost` (with the reason) or `off`. Where the camera points comes back from the gimbal as `gimbal_pitch_rad` and `gimbal_yaw_rad`. The cockpit display shows a HEAD pill and the camera direction.
+
+Its log lines:
+
+```text
+15:12:23 INFO Head tracking active: the camera follows the head.
+15:13:00 WARNING Head tracking lost: No head angles from the head tracker. The camera is centered.
+15:13:01 INFO Head tracking off: fly-look stopped.
+```
+
+The simulator has a simulated gimbal for this ([sim/README.md](../../sim/README.md)). Gimbal messages to the real aircraft are refused by the guard like every other command. Allowing them there is a guard change that needs its own review.
 
 ## Logs
 
@@ -190,7 +216,7 @@ How it plays:
 
 ## MAVLink identity and ports
 
-Our programs use MAVLink system ID 254: component 25 for the bridge, 190 for `read-attitude`. QGroundControl uses 255. ArduPilot takes stick input only from the IDs in `MAV_GCS_SYSID` to `MAV_GCS_SYSID_HI`, which our simulator sets to 254 to 255.
+Our programs use MAVLink system ID 254: component 25 for the bridge, 190 for `read-attitude` and the live tests. QGroundControl uses 255. ArduPilot takes stick input only from the IDs in `MAV_GCS_SYSID` to `MAV_GCS_SYSID_HI`, which our simulator sets to 254 to 255.
 
 Each SITL port serves one client at a time. The bridge uses 5762, QGroundControl 5760, and `read-attitude` now defaults to the spare port 5763, so all three can run together.
 
@@ -233,6 +259,16 @@ FLY_LIVE_CONTROLS=1 uv run pytest tests/test_live_controls.py -v
 
 CI runs it after the live bridge test.
 
+`tests/test_head.py` checks head tracking without a simulator: reading packets like the schema does, the gimbal messages, centering on a lost head, a stop and silence, and that a real vehicle never gets gimbal messages. `tests/test_telemetry.py` checks reading where the gimbal points, with yaw relative to the nose or to north, and `tests/fixtures/sitl_gimbal_head.jsonl`: 3.2 seconds the bridge recorded from SITL while the live head test turned the camera.
+
+`tests/test_live_head.py` checks head tracking on a running stack and is skipped otherwise. It sends head packets, and reads GIMBAL_DEVICE_ATTITUDE_STATUS on SITL's spare port 5763 to see where the camera points:
+
+```bash
+FLY_LIVE_HEAD=1 uv run pytest tests/test_live_head.py -v
+```
+
+CI runs it after the live controls test.
+
 `tests/test_replay.py` checks fly-replay on logs that the tests write: finding the start and the end, the timing, `--start`, `--speed`, `--loop`, the frames against the schema, the server, and the command line.
 
 ## Layout
@@ -244,6 +280,8 @@ CI runs it after the live bridge test.
 | `src/fly_bridge/guard.py` | The sim_only guard |
 | `src/fly_bridge/telemetry.py` | Telemetry state and frames |
 | `src/fly_bridge/controls.py` | Cockpit controls: packets from fly-controls to RC overrides, SITL only |
+| `src/fly_bridge/head.py` | Head tracking: head packets to gimbal angles, SITL only |
+| `src/fly_bridge/udp_input.py` | What controls and head tracking share: the UDP port, packet order, the send loop |
 | `src/fly_bridge/server.py` | WebSocket server |
 | `src/fly_bridge/jsonl_log.py` | JSONL log writer |
 | `src/fly_bridge/records.py` | MAVLink messages as JSON records |
@@ -267,5 +305,5 @@ CI runs it after the live bridge test.
 - **`port is already allocated` for 8765 when the bridge starts**: a replay still runs. A plain `docker compose up` stops a replay started with `--scale replay=1`. One started with `docker compose run` stops with Ctrl+C in its terminal.
 - **fly-replay says `No log in /data/logs has telemetry`**: fly in the simulator with the bridge running first, so there is a flight to play.
 - **Nothing on port 5762**: the bridge in Docker already uses it. Use port 5763 for other tools.
-- **`Cannot open the cockpit controls port udp://127.0.0.1:8766`**: another bridge is running, maybe the one in Docker. Stop one of them.
+- **`Cannot open the cockpit controls port udp://127.0.0.1:8766`** (or `the head tracking port`, 8767): another bridge is running, maybe the one in Docker. Stop one of them.
 - **`Cockpit controls lost: Waiting for a confirmed simulator`**: the link to the simulator is new or down. The sticks start working once the bridge has confirmed the simulator, a second or so after it connects.

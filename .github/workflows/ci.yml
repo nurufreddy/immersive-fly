@@ -83,9 +83,9 @@ jobs:
           fi
 
   # Builds the images natively on amd64 and arm64, starts the stack in compose and
-  # checks it: the SITL smoke test, the live bridge test, cockpit controls into SITL, the
-  # bridge log, that nginx serves the cockpit display, and then, with the simulator off,
-  # the replay of the log.
+  # checks it: the SITL smoke test, the live bridge test, cockpit controls into SITL, head
+  # tracking into the simulated gimbal, the bridge log, that nginx serves the cockpit
+  # display, and then, with the simulator off, the replay of the log.
   # Layers are cached in GitHub Actions, so a rebuild only redoes what changed.
   integration:
     name: Integration (${{ matrix.arch }})
@@ -171,6 +171,18 @@ jobs:
           FLY_SITL_SPARE_URL: tcp:127.0.0.1:5763
           FLY_BRIDGE_WS_URL: ws://127.0.0.1:8765
         run: uv run pytest tests/test_live_controls.py -v
+
+      # M7: packets like a head tracker sends go to the bridge on UDP 8767. SITL's spare port
+      # (5763) shows that the simulated gimbal follows them, and is centered again when
+      # they stop, are lost, or the tracker stops.
+      - name: Live head tracking test (head angles into the simulated gimbal)
+        working-directory: ground/bridge
+        env:
+          FLY_LIVE_HEAD: "1"
+          FLY_HEAD_ADDR: 127.0.0.1:8767
+          FLY_SITL_SPARE_URL: tcp:127.0.0.1:5763
+          FLY_BRIDGE_WS_URL: ws://127.0.0.1:8765
+        run: uv run pytest tests/test_live_head.py -v
 
       - name: Check the bridge log
         run: |
@@ -261,8 +273,9 @@ jobs:
       - name: Tests
         run: uv run pytest
 
-  # Lints and tests fly-controls, which reads the cockpit joystick on the host. The tests
-  # use pretend devices, and pygame-ce's own SDL with no window. Under a minute.
+  # Lints and tests fly-controls and fly-look, which run on the host: the cockpit joystick,
+  # and the keyboard stand-in head tracker. The tests use pretend devices, pygame-ce's own
+  # SDL with no window, and a pseudo-terminal for the keys. Under a minute.
   controls:
     name: Controls (Python)
     runs-on: ubuntu-24.04

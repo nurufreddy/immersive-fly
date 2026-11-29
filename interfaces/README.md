@@ -6,6 +6,7 @@ JSON Schemas for every message passed between modules. Code and tests check thei
 |---|---|---|---|
 | `telemetry.schema.json` | Telemetry frame | `ground/bridge` (fly-bridge live, or fly-replay from a log), over WebSocket, 20 per second | the cockpit display (`ground/cockpit_display`), later the VR app and the chair |
 | `controls.schema.json` | Controls packet | `ground/controls` (fly-controls, the cockpit joystick, throttle and pedals), over UDP, 50 per second | `ground/bridge`, which passes the sticks to SITL only |
+| `head.schema.json` | Head packet | the head tracker: `ground/controls` (fly-look, the arrow keys) now, the Quest app later, over UDP, 50 per second | `ground/bridge`, which points the camera gimbal there, in SITL only |
 
 ## Telemetry frame (version 1)
 
@@ -38,10 +39,14 @@ A real frame, from the simulator during a QHOVER climb:
     "flight_mode": {"value": "QHOVER", "stale": false},
     "armed": {"value": true, "stale": false},
     "vtol_state": {"value": "multicopter", "stale": false},
-    "landed_state": {"value": "in_air", "stale": false}
+    "landed_state": {"value": "in_air", "stale": false},
+    "gimbal_pitch_rad": {"value": null, "stale": true},
+    "gimbal_yaw_rad": {"value": null, "stale": true}
   }
 }
 ```
+
+(The gimbal fields are `null` here because this flight was recorded before the simulator had a gimbal. That is what every vehicle without a gimbal sends.)
 
 Rules for readers:
 
@@ -65,6 +70,7 @@ Rules for readers:
   ```
 
   `state` is `active` (the cockpit sticks fly the simulator), `lost` (they stopped, for example a device was unplugged, and control went back to the radio: show it) or `off` (no stick input, for example fly-controls is not running). `detail` says why it is lost or off, and is `null` when active. Adding `controls` did not change `version` either.
+- **`head`** is like `controls`, for head tracking (M7): only in frames from a bridge connected to SITL. `active` means the camera follows the pilot's head, `lost` that the head angles stopped and the camera was centered, and `off` that no head tracker runs. Where the camera points is in the fields `gimbal_pitch_rad` and `gimbal_yaw_rad`.
 
 ## Fields
 
@@ -87,6 +93,8 @@ Rules for readers:
 | `armed` | | HEARTBEAT.base_mode | |
 | `vtol_state` | | EXTENDED_SYS_STATE.vtol_state | `multicopter` (hovering on the lift motors), `fixed_wing`, `transition_to_fixed_wing`, `transition_to_multicopter`, `undefined` |
 | `landed_state` | | EXTENDED_SYS_STATE.landed_state | `on_ground`, `in_air`, `takeoff`, `landing`, `undefined` |
+| `gimbal_pitch_rad` | rad | GIMBAL_DEVICE_ATTITUDE_STATUS.q | Where the camera points, up or down from the horizon: positive is up. `null` on a vehicle without a gimbal. |
+| `gimbal_yaw_rad` | rad | GIMBAL_DEVICE_ATTITUDE_STATUS.q and flags | Left or right of the nose: positive is right, -pi to pi. When the gimbal reports yaw relative to north, the bridge subtracts the vehicle's yaw. |
 
 ## Controls packet (version 1)
 
@@ -111,6 +119,33 @@ Rules:
 - **`session`** is new each time fly-controls starts, and **`sequence`** counts up from 0. The bridge drops a packet that is older than one it already has from the same session, because UDP can deliver packets out of order.
 - **Silence is a failsafe too.** With no packet for 0.5 s the bridge gives control back to the radio, well before ArduPilot's own 3 s override timeout (`RC_OVERRIDE_TIME`).
 - The bridge only passes the sticks to a confirmed simulator, through the `sim_only` guard. On the real vehicle it does not listen on this port at all.
+
+## Head packet (version 1)
+
+The head tracker sends where the pilot looks 50 times per second to the bridge, on UDP 127.0.0.1:8767. Today that is fly-look (`ground/controls`, the arrow keys), later the Quest app. An example, looking 35 degrees right and 20 degrees down:
+
+```json
+{
+  "type": "head",
+  "version": 1,
+  "session": "5be0a1c93f2d7e64",
+  "sequence": 412,
+  "state": "active",
+  "yaw_rad": 0.61087,
+  "pitch_rad": -0.34907,
+  "detail": null
+}
+```
+
+Rules:
+
+- **`yaw_rad`** is left or right of straight ahead in the cockpit, positive right, -pi to pi. The camera turns with the plane, like a head in the cockpit.
+- **`pitch_rad`** is up or down from level, positive up, -pi/2 to pi/2. The gimbal holds it relative to the horizon, so looking level shows the horizon even while the plane pitches.
+- **`state`** is `active` (point the camera there), `lost` (the tracker lost the head, for example the headset was taken off: center the camera now, and `detail` says why) or `stopped` (the tracker is exiting). The angles are `null` unless the state is `active`.
+- **`session`** and **`sequence`** work as in the controls packet.
+- **Silence centers the camera too.** With no packet for 0.5 s the bridge centers the camera. The gimbal itself would stay where it last pointed.
+- Head angles only move the gimbal. They never control flight. The bridge passes them only to a confirmed simulator, and on the real vehicle it does not listen on this port at all.
+- The real gimbal has limits. The simulated one turns -45 to 45 degrees up and down, and all the way round, and ArduPilot keeps the angles inside them.
 
 ## Changing a schema
 

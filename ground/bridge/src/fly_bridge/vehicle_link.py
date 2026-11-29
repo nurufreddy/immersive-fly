@@ -26,13 +26,15 @@ _MAV = mavutil.mavlink
 log = logging.getLogger(__name__)
 
 # Messages the bridge asks for, per second. Every rate is at least 2 Hz, so a
-# working stream never looks stale under the 1 s limit in telemetry.py.
+# working stream never looks stale under the 1 s limit in telemetry.py. A vehicle
+# without a camera gimbal accepts the gimbal request and sends nothing.
 MESSAGE_RATES_HZ = {
     "ATTITUDE": 20.0,
     "VFR_HUD": 10.0,
     "GLOBAL_POSITION_INT": 10.0,
     "SYS_STATUS": 2.0,
     "EXTENDED_SYS_STATE": 2.0,
+    "GIMBAL_DEVICE_ATTITUDE_STATUS": 10.0,
 }
 RETRY_DELAY_S = 2.0
 READ_TIMEOUT_S = 0.25

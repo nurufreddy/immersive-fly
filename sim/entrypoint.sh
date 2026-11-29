@@ -15,6 +15,8 @@ echo "TCP ports: 5760 SERIAL0 (QGroundControl), 5762 SERIAL1 (bridge), 5763 SERI
 # --wipe: start from default parameters every time, so every run is the same.
 # --serial0 tcp:0: listen on 5760 without the default ":wait", so the simulation
 # runs before any client connects. tcp:2 and tcp:3 are 5762 and 5763.
+# --serial5 sim:avt_cm62_gimbal: SITL's simulated camera gimbal (an AVT CM62), which speaks
+# MAVLink Gimbal Protocol v2 on SERIAL5. immersive-fly.parm sets it up (MNT1_TYPE 6).
 # stdbuf: print log lines right away instead of buffering them.
 exec stdbuf -oL -eL arduplane \
     --model quadplane \
@@ -25,4 +27,5 @@ exec stdbuf -oL -eL arduplane \
     --serial0 tcp:0 \
     --serial1 tcp:2 \
     --serial2 tcp:3 \
+    --serial5 sim:avt_cm62_gimbal \
     "$@"

@@ -46,8 +46,9 @@ docker compose up --scale replay=1 replay cockpit
 | Altitude | Right tape | m above home. The thin bar beside it is the climb rate: up from the middle when climbing, down when descending, full at 5 m/s. Below: the climb rate. |
 | Heading | Top | Compass heading in degrees. N, E, S and W mark 0, 90, 180 and 270. |
 | Flight mode | Top left | The mode from ArduPilot, and what it does in plain words. |
+| Camera | Under the chips | Only when the vehicle has a camera gimbal: a small dial with the nose at the top and a cyan wedge toward where the camera points, then the angles in words, for example `35° right · 20° down`. |
 | Chips | Top right | SIMULATOR when the bridge is connected to SITL. LINK is green when telemetry is live and red when it is not. The battery shows percent and volts, or "No data" when the vehicle does not measure it (the simulator does not). |
-| Flight state | Bottom | ARMED (the motors can spin) or DISARMED, then STICKS while fly-controls runs (green dot: the cockpit sticks fly the simulator, red: they stopped), then the VTOL state (multicopter, fixed wing, or a transition) and whether the plane is on the ground or in the air. |
+| Flight state | Bottom | ARMED (the motors can spin) or DISARMED, then STICKS while fly-controls runs (green dot: the cockpit sticks fly the simulator, red: they stopped) and HEAD while a head tracker runs (green: the camera follows the head, red: it stopped and the camera was centered), then the VTOL state (multicopter, fixed wing, or a transition) and whether the plane is on the ground or in the air. |
 | REPLAY | Above the flight state | Only while a recorded flight plays: when it was recorded (in your time zone), the position and the length, and a progress line. |
 | CONTROLS LOST | Above the flight state | Only when the cockpit sticks stopped flying the simulator, with the reason, for example `Unplugged: Extreme 3D`. Control went back to the radio. |
 
@@ -57,10 +58,10 @@ Each color has one meaning:
 |---|---|
 | White | Live values |
 | Grey | A value that stopped updating, or no data at all |
-| Green | On: motors armed, link ok, cockpit sticks flying |
+| Green | On: motors armed, link ok, cockpit sticks or head tracking in use |
 | Amber | Caution: battery below 30% |
-| Red | Warning: link lost, no bridge, battery below 15%, cockpit sticks lost |
-| Cyan | Information: connected to the simulator, or playing a recording |
+| Red | Warning: link lost, no bridge, battery below 15%, cockpit sticks or head tracking lost |
+| Cyan | Information: connected to the simulator, playing a recording, or where the camera points |
 
 ## Warnings
 
@@ -116,8 +117,9 @@ The tests need no simulator and no browser.
 - `layout.test.ts` checks that nothing overlaps or leaves the screen, from a phone to a 4K monitor.
 - `replay.test.ts` checks the `replay` key in frames from fly-replay, from reading it to drawing the REPLAY capsule.
 - `controls.test.ts` checks the `controls` key from a bridge in the simulator, from reading it to drawing the STICKS pill and the CONTROLS LOST capsule.
+- `head.test.ts` checks the `head` key and the gimbal fields, from reading them to drawing the HEAD pill and the camera line.
 
-`tests/fixtures/sitl_hover_flight.frames.jsonl` holds 128 frames the bridge sent during a SITL flight: a QHOVER takeoff to 9 m, banks of 16 degrees each way, a turn through north, a climb, then the simulator was stopped (LINK LOST). It keeps every fourth frame, so 5 per second.
+`tests/fixtures/sitl_hover_flight.frames.jsonl` holds 128 frames the bridge sent during a SITL flight: a QHOVER takeoff to 9 m, banks of 16 degrees each way, a turn through north, a climb, then the simulator was stopped (LINK LOST). It keeps every fourth frame, so 5 per second. It was recorded before the simulator had a gimbal, so its gimbal fields are `null` and stale, as the bridge sends them for any vehicle without one.
 
 ## Versions
 
