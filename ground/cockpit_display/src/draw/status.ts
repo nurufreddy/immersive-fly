@@ -1,5 +1,6 @@
 // Status around the edges: the flight mode (top left), the simulator, link and battery
-// chips (top right), and the armed state with what the aircraft is doing (bottom).
+// chips (top right), and at the bottom who flies the aircraft (armed, the cockpit sticks)
+// with what it is doing.
 
 import { oneDecimal, UNKNOWN } from "../format";
 import type { Layout } from "../layout";
@@ -192,7 +193,12 @@ function batteryChip(ctx: Ctx, layout: Layout, view: HudView): Chip {
   };
 }
 
-/** Bottom center: ARMED or DISARMED, then the VTOL state and the landed state. */
+const STICKS = "STICKS";
+
+/**
+ * Bottom center: ARMED or DISARMED, the STICKS pill while fly-controls runs (green dot: the
+ * cockpit sticks fly the simulator, red: they stopped), then the VTOL and landed state.
+ */
 export function drawFlightState(ctx: Ctx, layout: Layout, view: HudView): void {
   const r = layout.bottom;
   const { u } = layout;
@@ -204,11 +210,18 @@ export function drawFlightState(ctx: Ctx, layout: Layout, view: HudView): void {
   const pillSize = font(ctx, theme.type.chip, u);
   const pad = 1.6 * u;
   const pillWidth = trackedWidth(ctx, label, theme.captionTracking, pillSize) + 2 * pad;
+  const sticks = view.controls;
+  const dot = 0.55 * u;
+  const sticksWidth =
+    sticks === null
+      ? 0
+      : pad + 2 * dot + 0.9 * u + trackedWidth(ctx, STICKS, theme.captionTracking, pillSize) + pad;
+  const sticksSpace = sticks === null ? 0 : sticksWidth + 1 * u;
   const details = [view.vtol, view.landed].filter((text): text is string => text !== null);
   const detailText = details.join("  ·  ");
   font(ctx, theme.type.status, u);
   const detailWidth = detailText === "" ? 0 : ctx.measureText(detailText).width + 1.6 * u;
-  const total = Math.min(pillWidth + detailWidth, r.w);
+  const total = Math.min(pillWidth + sticksSpace + detailWidth, r.w);
   let x = r.x + r.w / 2 - total / 2;
 
   // Armed means the motors can spin. Green, like a switch that is on.
@@ -226,7 +239,23 @@ export function drawFlightState(ctx: Ctx, layout: Layout, view: HudView): void {
   ctx.textBaseline = "middle";
   ctx.fillStyle = view.armed === true && armedLive ? c.okText : armedLive ? c.secondary : c.stale;
   tracked(ctx, label, x + pad, mid, "left", theme.captionTracking, pillSize);
-  x += pillWidth + 1.6 * u;
+  x += pillWidth;
+
+  if (sticks !== null) {
+    x += 1 * u;
+    const ok = sticks.state === "active";
+    glass(ctx, x, r.y, sticksWidth, h, h / 2, u);
+    ctx.beginPath();
+    ctx.arc(x + pad + dot, mid, dot, 0, 2 * Math.PI);
+    ctx.fillStyle = !sticks.live ? c.stale : ok ? c.ok : c.warning;
+    ctx.fill();
+    font(ctx, theme.type.chip, u);
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = !sticks.live ? c.stale : ok ? c.secondary : c.warning;
+    tracked(ctx, STICKS, x + pad + 2 * dot + 0.9 * u, mid, "left", theme.captionTracking, pillSize);
+    x += sticksWidth;
+  }
+  x += 1.6 * u;
 
   if (detailText !== "") {
     font(ctx, theme.type.status, u);

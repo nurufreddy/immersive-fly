@@ -74,16 +74,18 @@ jobs:
           echo "Changed files:"
           echo "$changed"
           # The images and the stack depend on sim/, ground/bridge/, ground/cockpit_display/,
-          # compose.yaml and this workflow.
-          if grep -qE '^(sim/|ground/bridge/|ground/cockpit_display/|compose\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+          # compose.yaml and this workflow. The live tests check frames and controls packets
+          # against interfaces/.
+          if grep -qE '^(sim/|ground/bridge/|ground/cockpit_display/|interfaces/|compose\.yaml$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
             echo "integration=true" >> "$GITHUB_OUTPUT"
           else
             echo "integration=false" >> "$GITHUB_OUTPUT"
           fi
 
   # Builds the images natively on amd64 and arm64, starts the stack in compose and
-  # checks it: the SITL smoke test, the live bridge test, the bridge log, that nginx
-  # serves the cockpit display, and then, with the simulator off, the replay of the log.
+  # checks it: the SITL smoke test, the live bridge test, cockpit controls into SITL, the
+  # bridge log, that nginx serves the cockpit display, and then, with the simulator off,
+  # the replay of the log.
   # Layers are cached in GitHub Actions, so a rebuild only redoes what changed.
   integration:
     name: Integration (${{ matrix.arch }})
@@ -157,6 +159,18 @@ jobs:
         env:
           FLY_BRIDGE_WS_URL: ws://127.0.0.1:8765
         run: uv run pytest tests/test_live.py -v
+
+      # M6: packets like fly-controls sends go to the bridge on UDP 8766. SITL's spare port
+      # (5763) shows that the sticks reach the simulator, and that the bridge gives them
+      # back when fly-controls goes silent, sends a failsafe, or stops.
+      - name: Live controls test (sticks into SITL and back to the radio)
+        working-directory: ground/bridge
+        env:
+          FLY_LIVE_CONTROLS: "1"
+          FLY_CONTROLS_ADDR: 127.0.0.1:8766
+          FLY_SITL_SPARE_URL: tcp:127.0.0.1:5763
+          FLY_BRIDGE_WS_URL: ws://127.0.0.1:8765
+        run: uv run pytest tests/test_live_controls.py -v
 
       - name: Check the bridge log
         run: |
@@ -247,6 +261,38 @@ jobs:
       - name: Tests
         run: uv run pytest
 
+  # Lints and tests fly-controls, which reads the cockpit joystick on the host. The tests
+  # use pretend devices, and pygame-ce's own SDL with no window. Under a minute.
+  controls:
+    name: Controls (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: ground/controls
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: ground/controls/uv.lock
+
+      - name: Install the locked packages
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check
+
+      - name: Check formatting
+        run: uv run ruff format --check
+
+      - name: Tests
+        run: uv run pytest
+
   # Checks and builds the cockpit display. It takes under a minute, so it runs on every change.
   cockpit-display:
     name: Cockpit display (web)
@@ -287,7 +333,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [repo-checks, changes, integration, bridge, cockpit-display]
+    needs: [repo-checks, changes, integration, bridge, controls, cockpit-display]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

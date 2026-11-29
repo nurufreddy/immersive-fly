@@ -14,6 +14,7 @@ ground/bridge  (one process owns the drone link)
    ├── WebSocket → cockpit display (browser HUD)
    ├── UDP       → VR app on the Quest (later)
    ├── UDP       → motion chair (later, chair team)
+   ├── UDP       ← cockpit joystick, throttle and pedals (ground/controls, SITL only)
    └── file      → JSONL log of every message
 ```
 
@@ -26,6 +27,7 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | `sim/` | ArduPilot SITL (QuadPlane) in Docker | M1 |
 | `ground/bridge/` | Python service that owns the MAVLink link and sends telemetry to the other modules. `fly-replay` plays its logs back. | M2, M3, M5 |
 | `ground/cockpit_display/` | Browser HUD (TypeScript, Vite, canvas) | M4 |
+| `ground/controls/` | `fly-controls`: reads the cockpit joystick, throttle and pedals and sends them to the bridge, for the simulator | M6 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
 | `tools/` | Other dev tools | Later |
 | `vr_app/` | Quest app (Unity) | Later |
@@ -44,7 +46,7 @@ Each milestone has a GitHub issue and merges through a pull request with CI pass
 | M3: Telemetry bridge | asyncio bridge: normalized state, staleness flags, link watchdog, JSONL log, schema, tests | It runs in compose, writes logs, and its tests pass in CI |
 | M4: Cockpit display | Canvas HUD fed over WebSocket | Flying in sim moves the HUD smoothly, and LINK LOST appears when the sim stops |
 | M5: Log replay | Play a JSONL log into the same WebSocket at real speed | The display works with SITL turned off |
-| M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | Agreed when M6 starts |
+| M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | A USB joystick flies the sim plane through the bridge, and unplugging a device gives control back to the radio within half a second, shown on the HUD |
 
 Later, not scheduled yet: camera video and HUD in the Quest app, gimbal control with MAVLink Gimbal Protocol v2, head tracker motion compensation, and the chair interface.
 
@@ -67,6 +69,8 @@ docker compose up
 
 That starts the simulator, the telemetry bridge and the cockpit display. The first run builds the images, which takes 5 to 10 minutes. Open <http://127.0.0.1:8080> for the cockpit display ([ground/cockpit_display/README.md](ground/cockpit_display/README.md)). [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER: the display follows the flight.
 
+To fly the simulator with a USB joystick, throttle and pedals instead of QGroundControl's on-screen joystick, run fly-controls on your computer ([ground/controls/README.md](ground/controls/README.md)).
+
 No simulator needed to see the display: `docker compose up --scale replay=1 replay cockpit` plays the newest recorded flight instead ("Replay a recorded flight" in [ground/bridge/README.md](ground/bridge/README.md)).
 
 To see the telemetry the bridge sends, run this in a second terminal ([ground/bridge/README.md](ground/bridge/README.md)):
@@ -82,6 +86,7 @@ uv run watch-telemetry
 | TCP 5762 | Simulator, used by the bridge |
 | TCP 5763 | Simulator, spare for tools such as `read-attitude` |
 | 8765 | Bridge WebSocket telemetry (`ws://127.0.0.1:8765`) |
+| UDP 8766 | Bridge, cockpit controls from fly-controls (simulator only) |
 | 8080 | Cockpit display (<http://127.0.0.1:8080>) |
 
 Each folder's README has its own run and test steps.

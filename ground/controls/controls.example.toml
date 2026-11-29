@@ -1,0 +1,38 @@
+# Cockpit controls: which device input drives which RC channel. SITL only.
+#
+# Copy this file to controls.toml, then fill in your devices:
+#   uv run fly-controls --list      shows the device names
+#   uv run fly-controls --monitor   shows which axis moves when you move a stick
+#
+# device is any part of the name that --list shows, for example "Extreme 3D".
+# ArduPilot's channels: 1 roll, 2 pitch, 3 throttle, 4 yaw.
+# deadband: the zone around the center that reads 0 (0 to 0.5).
+# expo: softer near the center for fine control (0 to 1).
+
+[channels.1] # roll: stick right is right wing down
+device = "Joystick"
+axis = 0
+deadband = 0.05
+expo = 0.3
+
+[channels.2] # pitch: stick back is nose up. Joysticks read "back" as positive, as needed.
+device = "Joystick"
+axis = 1
+deadband = 0.05
+expo = 0.3
+
+[channels.3] # throttle: in QHOVER the middle holds altitude; arming needs it at the bottom
+device = "Throttle"
+axis = 2
+invert = true # if --monitor shows -1 with the lever pushed fully forward
+
+[channels.4] # yaw: right pedal turns the nose right
+device = "Pedals"
+axis = 2
+deadband = 0.05
+
+# A button can drive a switch channel: pressed 2000, released 1000. What the channel
+# does is set in ArduPilot, for example with RC7_OPTION. Not needed to fly.
+# [channels.7]
+# device = "Joystick"
+# button = 0

@@ -31,6 +31,9 @@ services:
       FLY_SOURCE: sitl
     ports:
       - "127.0.0.1:8765:8765" # WebSocket telemetry for the cockpit display
+      # Cockpit controls from fly-controls (ground/controls), which runs on this computer
+      # because it reads the USB joystick. The bridge passes them to SITL only.
+      - "127.0.0.1:8766:8766/udp"
     volumes:
       - bridge-logs:/data/logs
 

@@ -60,14 +60,15 @@ CI runs on every pull request and on every push to `main`. The `CI OK` job is th
 Checks today:
 
 - Repo checks: no em dashes or en dashes in tracked text files.
-- Integration (amd64 and arm64): builds the simulator, bridge and cockpit display images natively, starts them in compose, runs `sim/smoke_test.py` on ports 5760 and 5762, then the live bridge test (WebSocket frames checked against `interfaces/telemetry.schema.json`), checks that the bridge wrote its log, and checks that nginx serves the cockpit display. Then it stops the simulator and the bridge, starts fly-replay on the log the bridge wrote, and runs the live test against the replay. It only runs when `sim/`, `ground/bridge/`, `ground/cockpit_display/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
+- Integration (amd64 and arm64): builds the simulator, bridge and cockpit display images natively, starts them in compose, runs `sim/smoke_test.py` on ports 5760 and 5762, then the live bridge test (WebSocket frames checked against `interfaces/telemetry.schema.json`), then the live controls test (stick packets into the simulator through the bridge, and back to the radio on silence, failsafe and stop), checks that the bridge wrote its log, and checks that nginx serves the cockpit display. Then it stops the simulator and the bridge, starts fly-replay on the log the bridge wrote, and runs the live test against the replay. It only runs when `sim/`, `ground/bridge/`, `ground/cockpit_display/`, `interfaces/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
 - Bridge (Python): in `ground/bridge`, installs the packages locked in `uv.lock`, then runs ruff (lint and format check) and pytest. Runs on every change.
+- Controls (Python): the same for fly-controls in `ground/controls`. Its tests use pretend devices, so no joystick is needed. Runs on every change.
 - Cockpit display (web): in `ground/cockpit_display`, installs the packages locked in `package-lock.json`, then runs Biome (lint and format check), the TypeScript type check, the Vitest tests and the build. Runs on every change.
 
-Run the Python checks locally before you push:
+Run the Python checks locally before you push, in `ground/bridge` and in `ground/controls`:
 
 ```bash
-cd ground/bridge
+cd ground/bridge     # or ground/controls
 uv run ruff check
 uv run ruff format --check
 uv run pytest

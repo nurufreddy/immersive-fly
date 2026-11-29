@@ -113,6 +113,19 @@ Measured in this simulator with QGroundControl's joystick messages:
 | 46% | -0.05 m/s |
 | 40% | -0.3 m/s |
 
+## Fly with the cockpit controls (M6)
+
+A USB joystick, throttle and pedals can fly the simulator instead of QGroundControl's on-screen joystick. fly-controls reads them on your computer and the bridge passes them to the simulator. [ground/controls/README.md](../ground/controls/README.md) has the setup.
+
+1. Start everything: `docker compose up`.
+2. In QGroundControl, **Settings** > **Fly View**: turn **Virtual Joystick** off, so only one program sends stick input.
+3. In a second terminal: `cd ground/controls`, then `uv run fly-controls`. It prints `Sticks active: sending to the bridge.` and the cockpit display shows a green STICKS pill.
+4. Pull the throttle lever all the way back. In QGroundControl, switch to **QHover** and arm, as in steps 3 and 4 of "Hover in QHOVER".
+5. Push the throttle lever past the middle to climb, and bring it back to the middle to hover. The stick rolls and pitches the plane, the pedals turn it.
+6. To land, switch to **QLand** in QGroundControl.
+
+If a device is unplugged, or fly-controls stops, the bridge gives control back to the simulator's own sticks within half a second, and the display shows CONTROLS LOST. The simulator's own throttle sits at the bottom, so in QHover the plane sinks and lands.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -122,11 +135,22 @@ Measured in this simulator with QGroundControl's joystick messages:
 
 Set them in the shell, for example `SITL_SPEEDUP=2 docker compose up sim`, or in a `.env` file next to `compose.yaml` (git ignores `.env`).
 
-Every start uses `--wipe`, so parameters reset to the defaults in `quadplane.parm`. Changes made in QGroundControl last until the simulator restarts.
+Every start uses `--wipe`, so parameters reset to the defaults: ArduPilot's `quadplane.parm`, then ours in `immersive-fly.parm`. Changes made in QGroundControl last until the simulator restarts.
+
+## Our parameters
+
+`sim/immersive-fly.parm` is loaded after ArduPilot's `quadplane.parm` (`--defaults quadplane.parm,immersive-fly.parm` in `entrypoint.sh`), so its values win:
+
+| Parameter | Value | Why |
+|---|---|---|
+| `MAV_GCS_SYSID` | 254 | ArduPilot takes stick input (RC override, MANUAL_CONTROL) only from ground station system IDs. With `MAV_GCS_SYSID_HI` above it, they are a range. |
+| `MAV_GCS_SYSID_HI` | 255 | So the range is 254 to 255: the bridge (254) for the cockpit sticks, and QGroundControl (255) for its virtual joystick. |
+
+Checked on Plane-4.7.3: with these values the simulator takes RC override from system IDs 254 and 255 and ignores 253.
 
 ## Build details
 
-- Two stages on Ubuntu 24.04. The build stage compiles `arduplane`. The runtime image (about 150 MB) keeps only the binary, `quadplane.parm`, and `tini`, which forwards stop signals so `docker compose down` takes under a second.
+- Two stages on Ubuntu 24.04. The build stage compiles `arduplane`. The runtime image (about 150 MB) keeps only the binary, `quadplane.parm`, `immersive-fly.parm`, and `tini`, which forwards stop signals so `docker compose down` takes under a second.
 - The release is pinned with the build args `ARDUPILOT_TAG` (`Plane-4.7.3`) and `ARDUPILOT_COMMIT`. The build stops if the tag points at a different commit.
 - The build fetches all of ArduPilot's git submodules, like the `git clone --recursive` in ArduPilot's BUILD.md.
 - `JOBS` (default 4) sets the number of parallel compile jobs. If the build gets killed for lack of memory, run `docker compose build --build-arg JOBS=2 sim`.
@@ -153,6 +177,6 @@ Every start uses `--wipe`, so parameters reset to the defaults in `quadplane.par
 - **QHover is not in the flight mode menu**: open the expanded flight mode menu, turn on **Edit Displayed Flight Modes**, switch **QHover** on, then turn **Edit Displayed Flight Modes** off again.
 - **"PreArm: QLand mode not armable"**: ArduPlane does not arm in QLand. Switch to QHover, then arm. After a landing, ArduPilot repeats this message about every 30 seconds while the plane sits disarmed in QLand. It is a reminder, not a fault.
 - **Arming fails with "Throttle (RC3) is not neutral"**: the left stick is not all the way down, or Auto-Center Throttle is on. Drag the stick down past the bottom of its circle (that is exactly zero), then arm again. Or, with no dragging: in **Settings** > **Fly View**, turn **Virtual Joystick** off and on again. QGroundControl then builds a new stick, which starts at the bottom.
-- **The virtual joystick has no effect**: ArduPilot only takes stick input from the ground station system ID in `MAV_GCS_SYSID` (default 255). In QGroundControl, **Settings** > **Telemetry** > **MAVLink System ID** must stay at 255.
+- **The virtual joystick has no effect**: ArduPilot only takes stick input from the ground station system IDs in `MAV_GCS_SYSID` to `MAV_GCS_SYSID_HI`, 254 to 255 in our simulator. In QGroundControl, **Settings** > **Telemetry** > **MAVLink System ID** must stay at 255.
 - **The plane took off like an airplane and keeps circling**: the **Takeoff** button uses ArduPlane's TAKEOFF mode, and **Return** switches to RTL, which circles home at 20 m and does not land (`Q_RTL_MODE` is 0). To land, press and hold **QLand** in the flight mode menu. To start over, stop the simulator with Ctrl+C or `docker compose down`.
-- **The plane sinks and lands by itself in QHover**: stick input stopped, for example because the virtual joystick was turned off or QGroundControl disconnected. After 3 seconds without input, ArduPilot falls back to the simulator's own throttle, which sits at the bottom.
+- **The plane sinks and lands by itself in QHover**: stick input stopped, for example because the virtual joystick was turned off or QGroundControl disconnected. After 3 seconds without input, ArduPilot falls back to the simulator's own throttle, which sits at the bottom. With the cockpit controls this happens within half a second when a device is unplugged or fly-controls stops: the bridge gives control back on purpose.

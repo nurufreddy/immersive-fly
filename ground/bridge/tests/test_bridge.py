@@ -78,6 +78,8 @@ def test_bridge_serves_link_lost_logs_and_stops_on_sigterm(tmp_path):
             str(ws_port),
             "--log-dir",
             str(tmp_path),
+            "--controls-port",
+            "0",
         ],
         env={},
     )
@@ -98,6 +100,7 @@ def test_bridge_serves_link_lost_logs_and_stops_on_sigterm(tmp_path):
     assert exit_code == 0
     assert frame["source"] == "sitl"
     assert frame["link"] == {"connected": False, "lost": True, "heartbeat_age_s": None}
+    assert frame["controls"] == {"state": "off", "detail": None}
     (log_file,) = tmp_path.glob("bridge-*.jsonl")
     events = [
         json.loads(line).get("event") for line in log_file.read_text().splitlines()

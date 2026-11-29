@@ -4,7 +4,7 @@ Python code on the ground PC that talks MAVLink to the vehicle.
 
 | Command | What it does |
 |---|---|
-| `fly-bridge` | The telemetry bridge (M3). One process owns the link to the vehicle, keeps the latest telemetry, sends it over WebSocket 20 times per second, and logs every MAVLink message. |
+| `fly-bridge` | The telemetry bridge (M3). One process owns the link to the vehicle, keeps the latest telemetry, sends it over WebSocket 20 times per second, and logs every MAVLink message. In the simulator it also takes the cockpit sticks from fly-controls (M6). |
 | `watch-telemetry` | Prints the bridge's telemetry once per second. |
 | `read-attitude` | The M2 reader. Connects straight to the vehicle and prints the mode and attitude. |
 
@@ -22,6 +22,7 @@ That starts the simulator and the bridge. The bridge connects to the simulator a
 
 ```text
 16:24:37 INFO Source: sitl. Logging to /data/logs/bridge-20261128T162437Z.jsonl
+16:24:37 INFO Cockpit controls on udp://0.0.0.0:8766 (SITL only)
 16:24:37 INFO WebSocket telemetry on ws://0.0.0.0:8765
 16:24:37 INFO Connected to tcp:sim:5762
 16:24:37 INFO Vehicle: system 1, component 1
@@ -64,6 +65,8 @@ Its logs then go to `ground/bridge/logs/`, which git ignores.
 | `--ws-host` | `FLY_WS_HOST` | `127.0.0.1` | WebSocket address. The Docker image sets `0.0.0.0`. |
 | `--ws-port` | `FLY_WS_PORT` | `8765` | WebSocket port |
 | `--log-dir` | `FLY_LOG_DIR` | `./logs` | Log folder. The Docker image sets `/data/logs`. |
+| `--controls-host` | `FLY_CONTROLS_HOST` | `127.0.0.1` | UDP address for cockpit controls, SITL only. The Docker image sets `0.0.0.0`. |
+| `--controls-port` | `FLY_CONTROLS_PORT` | `8766` | UDP port for cockpit controls |
 
 ## What the bridge does
 
@@ -73,7 +76,8 @@ Its logs then go to `ground/bridge/logs/`, which git ignores.
 4. Keeps the telemetry state in SI units ([interfaces/README.md](../../interfaces/README.md)).
 5. Sends a frame over WebSocket 20 times per second. A new client gets the latest frame right away. A client that falls more than about 2 seconds behind skips frames until it catches up.
 6. Writes every message, in and out, to a JSONL log.
-7. Stops cleanly on Ctrl+C or `docker compose stop` (SIGTERM).
+7. With `--source sitl`, passes the cockpit sticks from fly-controls to the simulator ("Cockpit controls" below). With `--source vehicle` it does not even listen for them.
+8. Stops cleanly on Ctrl+C or `docker compose stop` (SIGTERM). In the simulator it gives the sticks back to the radio first.
 
 The frame format is in [interfaces/telemetry.schema.json](../../interfaces/telemetry.schema.json), explained in [interfaces/README.md](../../interfaces/README.md).
 
@@ -83,7 +87,31 @@ Every message the bridge sends goes through `SimOnlyGuard` (`src/fly_bridge/guar
 
 Flight commands are allowed only when the bridge runs with `--source sitl` **and** the vehicle proves it is a simulator by answering a read of `SIM_SPEEDUP`, a parameter that only ArduPilot SITL has. The proof is checked again every time the link comes up. A refused message raises an error and is logged with `"allowed": false`.
 
-In M3 the bridge sends only telemetry requests. The guard is ready for the controls in M6.
+Since M6 the bridge also sends RC_CHANNELS_OVERRIDE with the cockpit sticks. That is a flight command, so the guard lets it through only to a confirmed simulator.
+
+## Cockpit controls (M6)
+
+fly-controls ([ground/controls](../controls/README.md)) reads the cockpit joystick, throttle and pedals and sends their positions to the bridge on UDP 8766, 50 times per second ([interfaces/README.md](../../interfaces/README.md), "Controls packet"). The bridge turns each packet into an `RC_CHANNELS_OVERRIDE` message. That is how a ground station flies ArduPilot with a joystick: the override takes the place of the radio's stick values while it keeps coming. It goes through `VehicleLink.send()` and so through the sim_only guard.
+
+What the bridge does with the packets (`src/fly_bridge/controls.py`):
+
+- It sends the newest sticks to the simulator 50 times per second. Channels that fly-controls does not drive are sent as "ignore", so the radio keeps them.
+- It gives control back to the radio (an override value of 0, "release") at once when fly-controls sends a failsafe (a device was unplugged) or stops, and when no packet came for 0.5 s. ArduPilot would also drop the override by itself, but only after 3 s (`RC_OVERRIDE_TIME`).
+- It sends nothing until the simulator is confirmed, and again after every reconnect.
+- It ignores packets that do not match `interfaces/controls.schema.json`, and older packets that UDP delivered late.
+- It puts the state in every telemetry frame as `controls`: `active`, `lost` (with the reason) or `off`. The cockpit display shows a STICKS pill and, when the sticks are lost, CONTROLS LOST.
+
+Its log lines:
+
+```text
+02:25:21 INFO Cockpit controls active: the sticks fly the simulator.
+02:25:22 WARNING Cockpit controls lost: Unplugged: Extreme 3D. Control is back with the radio.
+02:25:22 INFO Cockpit controls off: fly-controls stopped.
+```
+
+ArduPilot takes stick input only from the ground station system IDs set in `MAV_GCS_SYSID` and `MAV_GCS_SYSID_HI`. Our simulator sets them to 254 to 255 ([sim/immersive-fly.parm](../../sim/immersive-fly.parm)), so it takes the bridge's sticks (254) and QGroundControl's (255).
+
+On the real aircraft, cockpit stick input goes through the safety pilot's radio trainer port, not through this code. That needs its own design review first.
 
 ## Logs
 
@@ -162,7 +190,7 @@ How it plays:
 
 ## MAVLink identity and ports
 
-Our programs use MAVLink system ID 254: component 25 for the bridge, 190 for `read-attitude`. QGroundControl uses 255, and ArduPilot only takes stick input from 255.
+Our programs use MAVLink system ID 254: component 25 for the bridge, 190 for `read-attitude`. QGroundControl uses 255. ArduPilot takes stick input only from the IDs in `MAV_GCS_SYSID` to `MAV_GCS_SYSID_HI`, which our simulator sets to 254 to 255.
 
 Each SITL port serves one client at a time. The bridge uses 5762, QGroundControl 5760, and `read-attitude` now defaults to the spare port 5763, so all three can run together.
 
@@ -194,6 +222,17 @@ FLY_BRIDGE_WS_URL=ws://127.0.0.1:8765 uv run pytest tests/test_live.py -v
 
 CI runs it against the bridge and the simulator in Docker, on amd64 and arm64. Then CI stops the simulator and the bridge, starts fly-replay on the log the bridge just wrote, and runs it again with `FLY_EXPECT_REPLAY=1`, which also checks the `replay` key.
 
+`tests/test_controls.py` checks the cockpit controls without a simulator: reading packets like the schema does, the override values, the release on a failsafe, on a stop and on silence, and that a real vehicle never gets stick input (with the real guard and `VehicleLink`).
+
+`tests/test_live_controls.py` checks them on a running stack and is skipped otherwise. It sends packets like fly-controls, and reads RC_CHANNELS on SITL's spare port 5763 to see what the simulator flies with:
+
+```bash
+docker compose up -d
+FLY_LIVE_CONTROLS=1 uv run pytest tests/test_live_controls.py -v
+```
+
+CI runs it after the live bridge test.
+
 `tests/test_replay.py` checks fly-replay on logs that the tests write: finding the start and the end, the timing, `--start`, `--speed`, `--loop`, the frames against the schema, the server, and the command line.
 
 ## Layout
@@ -204,6 +243,7 @@ CI runs it against the bridge and the simulator in Docker, on amd64 and arm64. T
 | `src/fly_bridge/vehicle_link.py` | The MAVLink link: reading, rate requests, reconnecting |
 | `src/fly_bridge/guard.py` | The sim_only guard |
 | `src/fly_bridge/telemetry.py` | Telemetry state and frames |
+| `src/fly_bridge/controls.py` | Cockpit controls: packets from fly-controls to RC overrides, SITL only |
 | `src/fly_bridge/server.py` | WebSocket server |
 | `src/fly_bridge/jsonl_log.py` | JSONL log writer |
 | `src/fly_bridge/records.py` | MAVLink messages as JSON records |
@@ -227,3 +267,5 @@ CI runs it against the bridge and the simulator in Docker, on amd64 and arm64. T
 - **`port is already allocated` for 8765 when the bridge starts**: a replay still runs. A plain `docker compose up` stops a replay started with `--scale replay=1`. One started with `docker compose run` stops with Ctrl+C in its terminal.
 - **fly-replay says `No log in /data/logs has telemetry`**: fly in the simulator with the bridge running first, so there is a flight to play.
 - **Nothing on port 5762**: the bridge in Docker already uses it. Use port 5763 for other tools.
+- **`Cannot open the cockpit controls port udp://127.0.0.1:8766`**: another bridge is running, maybe the one in Docker. Stop one of them.
+- **`Cockpit controls lost: Waiting for a confirmed simulator`**: the link to the simulator is new or down. The sticks start working once the bridge has confirmed the simulator, a second or so after it connects.

@@ -47,8 +47,9 @@ docker compose up --scale replay=1 replay cockpit
 | Heading | Top | Compass heading in degrees. N, E, S and W mark 0, 90, 180 and 270. |
 | Flight mode | Top left | The mode from ArduPilot, and what it does in plain words. |
 | Chips | Top right | SIMULATOR when the bridge is connected to SITL. LINK is green when telemetry is live and red when it is not. The battery shows percent and volts, or "No data" when the vehicle does not measure it (the simulator does not). |
-| Flight state | Bottom | ARMED (the motors can spin) or DISARMED, then the VTOL state (multicopter, fixed wing, or a transition) and whether the plane is on the ground or in the air. |
+| Flight state | Bottom | ARMED (the motors can spin) or DISARMED, then STICKS while fly-controls runs (green dot: the cockpit sticks fly the simulator, red: they stopped), then the VTOL state (multicopter, fixed wing, or a transition) and whether the plane is on the ground or in the air. |
 | REPLAY | Above the flight state | Only while a recorded flight plays: when it was recorded (in your time zone), the position and the length, and a progress line. |
+| CONTROLS LOST | Above the flight state | Only when the cockpit sticks stopped flying the simulator, with the reason, for example `Unplugged: Extreme 3D`. Control went back to the radio. |
 
 Each color has one meaning:
 
@@ -56,9 +57,9 @@ Each color has one meaning:
 |---|---|
 | White | Live values |
 | Grey | A value that stopped updating, or no data at all |
-| Green | On: motors armed, link ok |
+| Green | On: motors armed, link ok, cockpit sticks flying |
 | Amber | Caution: battery below 30% |
-| Red | Warning: link lost, no bridge, battery below 15% |
+| Red | Warning: link lost, no bridge, battery below 15%, cockpit sticks lost |
 | Cyan | Information: connected to the simulator, or playing a recording |
 
 ## Warnings
@@ -74,6 +75,8 @@ A banner in the middle says what is wrong. While it shows, the instruments turn 
 | UPDATE NEEDED | The bridge sends a telemetry version that this display does not read |
 
 A single value that stops updating (stale in the telemetry frame) turns grey on its own.
+
+CONTROLS LOST is not in the middle: the instruments stay live, and the pilot needs them most right then. It shows as a red capsule above the flight state instead, while the bridge reports the cockpit sticks as lost (the `controls` key in [interfaces/README.md](../../interfaces/README.md)). A banner in the middle takes its place, because then nothing on screen is live.
 
 ## Change the look
 
@@ -112,6 +115,7 @@ The tests need no simulator and no browser.
 - `draw.test.ts` draws the HUD on a fake canvas in every state and at many window sizes. The fake canvas fails the test on any number that is not finite, which would draw nothing in a browser.
 - `layout.test.ts` checks that nothing overlaps or leaves the screen, from a phone to a 4K monitor.
 - `replay.test.ts` checks the `replay` key in frames from fly-replay, from reading it to drawing the REPLAY capsule.
+- `controls.test.ts` checks the `controls` key from a bridge in the simulator, from reading it to drawing the STICKS pill and the CONTROLS LOST capsule.
 
 `tests/fixtures/sitl_hover_flight.frames.jsonl` holds 128 frames the bridge sent during a SITL flight: a QHOVER takeoff to 9 m, banks of 16 degrees each way, a turn through north, a climb, then the simulator was stopped (LINK LOST). It keeps every fourth frame, so 5 per second.
 

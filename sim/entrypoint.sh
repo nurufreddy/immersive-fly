@@ -11,6 +11,7 @@ SITL_SPEEDUP="${SITL_SPEEDUP:-1}"
 echo "Starting ArduPlane SITL, quadplane frame. Home ${SITL_HOME}, speedup ${SITL_SPEEDUP}."
 echo "TCP ports: 5760 SERIAL0 (QGroundControl), 5762 SERIAL1 (bridge), 5763 SERIAL2 (spare)."
 
+# --defaults: ArduPilot's quadplane parameters, then ours (immersive-fly.parm).
 # --wipe: start from default parameters every time, so every run is the same.
 # --serial0 tcp:0: listen on 5760 without the default ":wait", so the simulation
 # runs before any client connects. tcp:2 and tcp:3 are 5762 and 5763.
@@ -19,7 +20,7 @@ exec stdbuf -oL -eL arduplane \
     --model quadplane \
     --home "${SITL_HOME}" \
     --speedup "${SITL_SPEEDUP}" \
-    --defaults /opt/sitl/quadplane.parm \
+    --defaults /opt/sitl/quadplane.parm,/opt/sitl/immersive-fly.parm \
     --wipe \
     --serial0 tcp:0 \
     --serial1 tcp:2 \

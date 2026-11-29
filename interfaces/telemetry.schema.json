@@ -45,6 +45,23 @@
         }
       }
     },
+    "controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "detail"],
+      "description": "Only from a bridge connected to SITL, which takes stick input from fly-controls (M6). Frames from a bridge on a real vehicle, and replayed frames, do not have it.",
+      "properties": {
+        "state": {
+          "enum": ["active", "lost", "off"],
+          "description": "active: the cockpit sticks fly the simulator. lost: they stopped, for example a device was unplugged, and control went back to the radio. off: no stick input."
+        },
+        "detail": {
+          "type": ["string", "null"],
+          "maxLength": 200,
+          "description": "Why the sticks are lost or off, for example \"Unplugged: Extreme 3D\". null when active."
+        }
+      }
+    },
     "link": {
       "type": "object",
       "additionalProperties": false,

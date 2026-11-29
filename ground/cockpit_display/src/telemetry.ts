@@ -4,7 +4,8 @@
 //
 // The reader is a little more lenient than the schema, so a small bridge change does not
 // blank the display: unknown keys are ignored, an unknown vtol_state or landed_state
-// becomes "undefined", and numbers are not range checked (the HUD wraps angles itself).
+// becomes "undefined", and numbers and text lengths are not range checked (the HUD wraps
+// angles itself and shortens text that does not fit).
 
 export const FRAME_VERSION = 1;
 
@@ -69,6 +70,18 @@ export interface Replay {
   readonly duration_s: number;
 }
 
+export const CONTROLS_STATES = ["active", "lost", "off"] as const;
+export type ControlsState = (typeof CONTROLS_STATES)[number];
+
+/** Only in frames from a bridge connected to SITL, which takes stick input from fly-controls. */
+export interface Controls {
+  /** active: the cockpit sticks fly the simulator. lost: they stopped, and control went
+   * back to the radio. off: no stick input. */
+  readonly state: ControlsState;
+  /** Why the sticks are lost or off, for example "Unplugged: Extreme 3D". null when active. */
+  readonly detail: string | null;
+}
+
 export interface TelemetryFrame {
   readonly type: "telemetry";
   readonly version: typeof FRAME_VERSION;
@@ -79,6 +92,8 @@ export interface TelemetryFrame {
   readonly fields: Fields;
   /** Present only when the frame comes from a recording, not a live vehicle. */
   readonly replay?: Replay;
+  /** Present only when the bridge is connected to SITL (M6 cockpit controls). */
+  readonly controls?: Controls;
 }
 
 export type ParseResult =
@@ -156,6 +171,20 @@ export function readFrame(data: unknown): ParseResult {
     replay = { log: r.log, position_s: r.position_s, duration_s: r.duration_s };
   }
 
+  let controls: Controls | undefined;
+  if (data.controls !== undefined) {
+    const c = data.controls;
+    if (
+      !isRecord(c) ||
+      typeof c.state !== "string" ||
+      !(CONTROLS_STATES as readonly string[]).includes(c.state) ||
+      (c.detail !== null && typeof c.detail !== "string")
+    ) {
+      return fail("controls is not a valid controls key");
+    }
+    controls = { state: c.state as ControlsState, detail: c.detail };
+  }
+
   const rawFields = data.fields;
   if (!isRecord(rawFields)) return fail("fields is missing");
   const fields: Record<string, Field<unknown>> = {};
@@ -176,6 +205,7 @@ export function readFrame(data: unknown): ParseResult {
       link: { connected: link.connected, lost: link.lost, heartbeat_age_s: age },
       fields: fields as unknown as Fields,
       ...(replay === undefined ? {} : { replay }),
+      ...(controls === undefined ? {} : { controls }),
     },
   };
 }
