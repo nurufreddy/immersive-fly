@@ -8,6 +8,7 @@
 //      throttle bar                                       climb bar
 //          info                                              info
 //
+//                     CONTROLS LOST or REPLAY, when needed
 //                          armed and flight state (bottom)
 //
 // In a narrow window the heading tape moves to a second row below mode and status.
@@ -50,6 +51,8 @@ export interface Layout {
   readonly bottom: Rect;
   /** The REPLAY capsule, above the bottom row, when a recording plays. */
   readonly replay: Rect;
+  /** The CONTROLS LOST capsule, in the same place. It moves above REPLAY if both show. */
+  readonly notice: Rect;
   readonly alert: Rect;
 }
 
@@ -159,6 +162,9 @@ export function computeLayout(width: number, height: number): Layout {
     replayHeight,
   );
 
+  const noticeHeight = s.noticeHeight * u;
+  const notice = rect(replay.x, replay.y + replay.h - noticeHeight, replay.w, noticeHeight);
+
   const alertWidth = Math.min(s.alertWidth * u, width - 2 * margin);
   const alertHeight = s.alertHeight * u;
   const alert = rect(cx - alertWidth / 2, cy - alertHeight / 2, alertWidth, alertHeight);
@@ -186,6 +192,7 @@ export function computeLayout(width: number, height: number): Layout {
     altitudeInfo,
     bottom,
     replay,
+    notice,
     alert,
   };
 }

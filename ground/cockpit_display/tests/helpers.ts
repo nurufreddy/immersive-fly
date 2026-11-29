@@ -59,6 +59,8 @@ export interface FrameOptions {
   readonly time?: number;
   /** Adds the "replay" key that fly-replay puts in its frames. */
   readonly replay?: { log: string; position_s: number; duration_s: number };
+  /** Adds the "controls" key that a bridge connected to SITL puts in its frames. */
+  readonly controls?: { state: "active" | "lost" | "off"; detail: string | null };
 }
 
 /** A frame as the bridge would send it, as a plain object. Valid against the schema. */
@@ -81,6 +83,7 @@ export function makeFrame(options: FrameOptions = {}): Record<string, unknown> {
     link: { connected: true, lost: false, heartbeat_age_s: 0.2, ...options.link },
     fields,
     ...(options.replay === undefined ? {} : { replay: { ...options.replay } }),
+    ...(options.controls === undefined ? {} : { controls: { ...options.controls } }),
   };
 }
 

@@ -1,0 +1,7 @@
+# Immersive Fly parameters, loaded after ArduPilot's quadplane.parm.
+#
+# ArduPilot takes RC overrides and MANUAL_CONTROL only from ground station system IDs,
+# MAV_GCS_SYSID to MAV_GCS_SYSID_HI (ArduPilot 4.7.3, GCS.cpp). 254 is the bridge,
+# which passes on the cockpit controls (M6, SITL only), and 255 is QGroundControl.
+MAV_GCS_SYSID 254
+MAV_GCS_SYSID_HI 255

@@ -40,6 +40,14 @@ export interface ReplayView {
   readonly durationS: number;
 }
 
+/** The cockpit sticks (M6, SITL only). */
+export interface ControlsView {
+  /** active: the sticks fly the simulator. lost: they stopped and the radio has control. */
+  readonly state: "active" | "lost";
+  /** false when the frames stopped coming: draw it grey. */
+  readonly live: boolean;
+}
+
 export interface HudView {
   /** Radians, smoothed. 0 (level) when unknown. */
   readonly roll: number;
@@ -69,6 +77,14 @@ export interface HudView {
   readonly alert: Alert | null;
   /** Set when the frames come from a recording. The HUD then says REPLAY. */
   readonly replay: ReplayView | null;
+  /** null when fly-controls is off, or the bridge has no cockpit controls. */
+  readonly controls: ControlsView | null;
+  /**
+   * CONTROLS LOST, shown below the horizon and not in the middle: the instruments are still
+   * live and the pilot needs them. null while the alert in the middle shows, because that
+   * one says nothing on screen is live.
+   */
+  readonly controlsAlert: Alert | null;
 }
 
 export class HudModel {
@@ -179,6 +195,8 @@ export class HudModel {
       linkOk: alert === null && fresh && frame !== null && !frame.link.lost,
       alert,
       replay: replayView(frame),
+      controls: controlsView(frame, fresh),
+      controlsAlert: alert === null ? controlsAlert(frame) : null,
     };
   }
 
@@ -259,6 +277,18 @@ function replayView(frame: TelemetryFrame | null): ReplayView | null {
     positionS: replay.position_s,
     durationS: replay.duration_s,
   };
+}
+
+function controlsView(frame: TelemetryFrame | null, fresh: boolean): ControlsView | null {
+  const controls = frame?.controls;
+  if (controls === undefined || controls.state === "off") return null;
+  return { state: controls.state, live: fresh };
+}
+
+function controlsAlert(frame: TelemetryFrame | null): Alert | null {
+  const controls = frame?.controls;
+  if (controls?.state !== "lost") return null;
+  return warning("CONTROLS LOST", controls.detail ?? "No stick input.");
 }
 
 function batteryLevel(percent: number | null): BatteryLevel {

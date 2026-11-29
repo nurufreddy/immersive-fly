@@ -83,6 +83,8 @@ class VehicleLink:
         self._retry_delay_s = retry_delay_s
         self._conn = None
         self._failed_tries = 0
+        # The vehicle's (system, component) while a session follows it, else None.
+        self.target: tuple[int, int] | None = None
 
     async def run(self) -> None:
         """Connect, read, and reconnect when the link drops. Runs until cancelled."""
@@ -105,6 +107,7 @@ class VehicleLink:
                 self._event("disconnected", str(exc))
             finally:
                 conn, self._conn = self._conn, None
+                self.target = None
                 conn.close()
             await asyncio.sleep(self._retry_delay_s)
 
@@ -184,6 +187,7 @@ class VehicleLink:
                 if kind == "HEARTBEAT" and is_autopilot_heartbeat(msg):
                     if target is None:
                         target = source
+                        self.target = target
                         log.info("Vehicle: system %d, component %d", *target)
                     if source == target:
                         last_heartbeat = t_mono

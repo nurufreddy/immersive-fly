@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nurufreddy/immersive-fly/blob/main/interfaces/controls.schema.json",
+  "title": "Controls packet",
+  "description": "What fly-controls (ground/controls) sends to the bridge over UDP, 50 times per second: the RC channel values from the cockpit joystick, throttle and pedals. SITL only: the bridge passes them to the simulator as RC_CHANNELS_OVERRIDE, through the sim_only guard.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "version", "session", "sequence", "state", "channels", "detail"],
+  "properties": {
+    "type": { "const": "controls" },
+    "version": { "const": 1, "description": "Changes when the packet format changes." },
+    "session": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A random ID for one run of fly-controls. A new run starts a new session."
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Counts up by one per packet within a session. The bridge ignores a packet that is not newer than the last one it took from the same session."
+    },
+    "state": {
+      "enum": ["active", "failsafe", "stopped"],
+      "description": "active: channels hold the stick positions. failsafe: a device is missing, so the bridge gives control back to the radio at once. stopped: fly-controls is closing normally."
+    },
+    "channels": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": { "type": ["integer", "null"], "minimum": 1000, "maximum": 2000 },
+      "description": "RC channels 1 to 8 as PWM in microseconds: 1000 to 2000, 1500 centered. null means the channel is not controlled. ArduPilot's default order: 1 roll, 2 pitch, 3 throttle, 4 yaw. Only used when state is active."
+    },
+    "detail": {
+      "type": ["string", "null"],
+      "maxLength": 200,
+      "description": "Why the state is failsafe or stopped, for the cockpit display, for example \"Unplugged: Extreme 3D\". null when active."
+    }
+  }
+}

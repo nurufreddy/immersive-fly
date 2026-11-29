@@ -33,3 +33,6 @@ dist/
 
 # Telemetry logs written at runtime. Test fixtures live under tests/fixtures/ and are tracked.
 logs/
+
+# Personal cockpit controls file (ground/controls/README.md). The example is tracked.
+ground/controls/controls.toml

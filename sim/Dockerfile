@@ -60,6 +60,7 @@ RUN apt-get update \
 
 COPY --from=build /ardupilot/build/sitl/bin/arduplane /usr/local/bin/arduplane
 COPY --from=build /ardupilot/Tools/autotest/default_params/quadplane.parm /opt/sitl/quadplane.parm
+COPY immersive-fly.parm /opt/sitl/immersive-fly.parm
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/sitl-entrypoint
 
 USER sitl
