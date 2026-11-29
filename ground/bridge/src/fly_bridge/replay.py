@@ -43,7 +43,7 @@ from pymavlink import mavutil
 
 from fly_bridge.flight_mode import is_autopilot_heartbeat_fields
 from fly_bridge.server import TelemetryServer
-from fly_bridge.telemetry import MESSAGES, TelemetryState
+from fly_bridge.telemetry import CORE_MESSAGES, TelemetryState
 
 log = logging.getLogger("fly_bridge.replay")
 
@@ -192,11 +192,11 @@ def scan_log(path: Path) -> LogInfo:
             vehicle = tuple(record["src"])
         if (
             ready_t is None
-            and record["type"] in MESSAGES
+            and record["type"] in CORE_MESSAGES
             and tuple(record["src"]) == vehicle
         ):
             arrived.add(record["type"])
-            if arrived == MESSAGES:
+            if arrived == CORE_MESSAGES:
                 ready_t = t
     if first is None:
         raise ValueError(f"{path.name} has no log records")

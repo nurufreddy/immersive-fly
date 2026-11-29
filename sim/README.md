@@ -38,6 +38,7 @@ Checked on Plane-4.7.3:
 
 - SITL's source sets SERIAL0 to `tcp:0:wait`, SERIAL1 to `tcp:2` and SERIAL2 to `tcp:3`, counted from base port 5760. We start SERIAL0 without `:wait`, so the simulation runs before anything connects.
 - The startup log lists the three ports, the smoke test gets a HEARTBEAT on each, and all three speak MAVLink 2.
+- SERIAL5 is not a TCP port: it connects to the simulated camera gimbal inside the simulator ("The camera gimbal" below). The log says `SIM connection avt_cm62_gimbal:(null) on SERIAL5`.
 - **Each port serves one client at a time.** A second client on the same port gets nothing until the first one disconnects, so give every tool its own port.
 - The ports are published on 127.0.0.1 only, so other computers on the network cannot connect. Other compose services reach the simulator at `sim:5762`.
 
@@ -113,6 +114,27 @@ Measured in this simulator with QGroundControl's joystick messages:
 | 46% | -0.05 m/s |
 | 40% | -0.3 m/s |
 
+## The camera gimbal (M7)
+
+The simulator has a simulated camera gimbal: SITL's model of an AVT CM62, started with `--serial5 sim:avt_cm62_gimbal` in `entrypoint.sh`. It speaks MAVLink Gimbal Protocol v2, the protocol we plan for the real plane. ArduPilot is its gimbal manager: ground stations send it angles, and it reports where the camera points.
+
+Checked on Plane-4.7.3 with this gimbal:
+
+- `GIMBAL_MANAGER_SET_PITCHYAW` turns it within a fraction of a second. Without the `YAW_LOCK` flag, yaw is relative to the nose. Pitch is relative to the horizon.
+- It turns -45 to 45 degrees up and down, and all the way round. ArduPilot keeps commands inside that: -100 degrees of pitch becomes -45.
+- When messages stop, it stays where it last pointed. The `NEUTRAL` flag brings it back to center.
+- ArduPilot reports it as `GIMBAL_DEVICE_ATTITUDE_STATUS` (from system 1, component 1) when asked for it, with the flag `YAW_IN_VEHICLE_FRAME`. The gimbal also sends its own HEARTBEAT as component 154.
+
+There is no camera picture in the simulator, only the direction. The cockpit display shows it under the status chips.
+
+## Look around with fly-look (M7)
+
+1. Start everything: `docker compose up`.
+2. In a second terminal: `cd ground/controls`, then `uv run fly-look`.
+3. The arrow keys turn the camera, Space centers it, Q quits ([ground/controls/README.md](../ground/controls/README.md)). The cockpit display shows where the camera points, and a green HEAD pill.
+
+When fly-look quits or goes silent for half a second, the bridge centers the camera.
+
 ## Fly with the cockpit controls (M6)
 
 A USB joystick, throttle and pedals can fly the simulator instead of QGroundControl's on-screen joystick. fly-controls reads them on your computer and the bridge passes them to the simulator. [ground/controls/README.md](../ground/controls/README.md) has the setup.
@@ -145,12 +167,14 @@ Every start uses `--wipe`, so parameters reset to the defaults: ArduPilot's `qua
 |---|---|---|
 | `MAV_GCS_SYSID` | 254 | ArduPilot takes stick input (RC override, MANUAL_CONTROL) only from ground station system IDs. With `MAV_GCS_SYSID_HI` above it, they are a range. |
 | `MAV_GCS_SYSID_HI` | 255 | So the range is 254 to 255: the bridge (254) for the cockpit sticks, and QGroundControl (255) for its virtual joystick. |
+| `MNT1_TYPE` | 6 | The first camera mount is a MAVLink gimbal (MAVLink Gimbal Protocol v2). |
+| `SERIAL5_PROTOCOL` | 2 | SERIAL5, where the simulated gimbal is, speaks MAVLink 2. |
 
 Checked on Plane-4.7.3: with these values the simulator takes RC override from system IDs 254 and 255 and ignores 253.
 
 ## Build details
 
-- Two stages on Ubuntu 24.04. The build stage compiles `arduplane`. The runtime image (about 150 MB) keeps only the binary, `quadplane.parm`, `immersive-fly.parm`, and `tini`, which forwards stop signals so `docker compose down` takes under a second.
+- Two stages on Ubuntu 24.04. The build stage compiles `arduplane`, which includes SITL's simulated gimbals. The runtime image (about 150 MB) keeps only the binary, `quadplane.parm`, `immersive-fly.parm`, and `tini`, which forwards stop signals so `docker compose down` takes under a second.
 - The release is pinned with the build args `ARDUPILOT_TAG` (`Plane-4.7.3`) and `ARDUPILOT_COMMIT`. The build stops if the tag points at a different commit.
 - The build fetches all of ArduPilot's git submodules, like the `git clone --recursive` in ArduPilot's BUILD.md.
 - `JOBS` (default 4) sets the number of parallel compile jobs. If the build gets killed for lack of memory, run `docker compose build --build-arg JOBS=2 sim`.
@@ -167,7 +191,7 @@ Checked on Plane-4.7.3: with these values the simulator takes RC override from s
    The current stable release is the `Plane-x.y.z` tag with the same commit hash as `ArduPlane-stable`.
 2. Set `ARDUPILOT_TAG` and `ARDUPILOT_COMMIT` in `sim/Dockerfile`.
 3. Rebuild with `docker compose build sim`, run the smoke test, and fly the QHOVER steps above.
-4. Check that the facts in this README still hold: the SITL ports, the quadplane defaults, and the QGroundControl steps.
+4. Check that the facts in this README still hold: the SITL ports, the quadplane defaults, the gimbal, and the QGroundControl steps. CI's live head tracking test checks the gimbal.
 
 ## Troubleshooting
 

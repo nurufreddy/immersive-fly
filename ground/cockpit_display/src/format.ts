@@ -177,3 +177,16 @@ export function recordedAt(
     ...(options.timeZone === undefined ? {} : { timeZone: options.timeZone }),
   }).format(new Date(unixS * 1000));
 }
+
+/**
+ * Where the camera points, in words, from yaw (positive right) and pitch (positive up) in
+ * radians: "35° right · 20° down", "10° left", or "Straight ahead" within half a degree.
+ */
+export function cameraText(yawRad: number, pitchRad: number): string {
+  const yaw = Math.round(degrees(yawRad));
+  const pitch = Math.round(degrees(pitchRad));
+  const parts: string[] = [];
+  if (yaw !== 0) parts.push(`${Math.abs(yaw)}° ${yaw > 0 ? "right" : "left"}`);
+  if (pitch !== 0) parts.push(`${Math.abs(pitch)}° ${pitch > 0 ? "up" : "down"}`);
+  return parts.length === 0 ? "Straight ahead" : parts.join("  ·  ");
+}

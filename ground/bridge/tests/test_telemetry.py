@@ -2,6 +2,7 @@ import math
 
 import pytest
 from helpers import (
+    GIMBAL_FIXTURE,
     M,
     attitude_fields,
     heartbeat_fields,
@@ -231,7 +232,10 @@ def test_takeoff_fixture_end_state():
     frame = state.frame(end, records[-1]["t_unix"])
     v = values(frame)
     assert frame["link"]["lost"] is False
-    assert stale(frame) == set()
+    # Recorded before the simulator had a gimbal: those fields never arrived.
+    assert stale(frame) == {"gimbal_pitch_rad", "gimbal_yaw_rad"}
+    assert v["gimbal_pitch_rad"] is None
+    assert v["gimbal_yaw_rad"] is None
     assert v["flight_mode"] == "QHOVER"
     assert v["armed"] is True
     assert v["vtol_state"] == "multicopter"
@@ -256,3 +260,168 @@ def test_takeoff_fixture_every_frame_matches_the_schema_and_the_raw_data():
         if last_alt_mm is not None:
             assert values(frame)["altitude_rel_m"] == round(last_alt_mm / 1000, 3)
         to_json(frame)
+
+
+# The camera gimbal (M7): GIMBAL_DEVICE_ATTITUDE_STATUS
+
+
+def gimbal_fields(pitch=0.0, yaw=0.0, flags=None, device_id=1, q=None) -> dict:
+    """GIMBAL_DEVICE_ATTITUDE_STATUS as ArduPilot 4.7.3 sends it for its first mount.
+
+    The quaternion (w, x, y, z) is for no roll, `pitch` up and `yaw` right, in radians.
+    The default flags are what SITL's simulated gimbal reported: roll and pitch held
+    to the horizon, yaw relative to the nose.
+    """
+    if flags is None:
+        flags = (
+            M.GIMBAL_DEVICE_FLAGS_ROLL_LOCK
+            | M.GIMBAL_DEVICE_FLAGS_PITCH_LOCK
+            | M.GIMBAL_DEVICE_FLAGS_YAW_IN_VEHICLE_FRAME
+        )
+    if q is None:
+        cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
+        cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+        q = [cp * cy, -sp * sy, sp * cy, cp * sy]
+    return {
+        "target_system": 0,
+        "target_component": 0,
+        "time_boot_ms": 1000,
+        "flags": flags,
+        "q": q,
+        "angular_velocity_x": None,
+        "angular_velocity_y": None,
+        "angular_velocity_z": None,
+        "failure_flags": 0,
+        "delta_yaw": None,
+        "delta_yaw_velocity": None,
+        "gimbal_device_id": device_id,
+    }
+
+
+def gimbal(s: TelemetryState) -> tuple:
+    v = values(s.frame(1.1, 1_800_000_001.1))
+    return v["gimbal_pitch_rad"], v["gimbal_yaw_rad"]
+
+
+def test_gimbal_pitch_and_yaw_relative_to_the_nose():
+    s = state_with_vehicle()
+    s.update(
+        record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(-0.5236, 0.6981), 1.0)
+    )
+    assert gimbal(s) == (
+        pytest.approx(-0.5236, abs=1e-4),
+        pytest.approx(0.6981, abs=1e-4),
+    )
+    frame = s.frame(1.1, 1_800_000_001.1)
+    assert not frame["fields"]["gimbal_yaw_rad"]["stale"]
+    assert list(schema_validator().iter_errors(frame)) == []
+
+
+@pytest.mark.parametrize(
+    ("vehicle_yaw", "camera_north", "relative"),
+    [
+        (1.0, 1.5, 0.5),  # nose at 57 degrees, camera at 86: 29 degrees right
+        (3.0, -3.0, 2 * math.pi - 6.0),  # across south: a little right, not far left
+        (-0.5, -1.0, -0.5),
+    ],
+)
+def test_gimbal_yaw_relative_to_north_becomes_relative_to_the_nose(
+    vehicle_yaw, camera_north, relative
+):
+    s = state_with_vehicle()
+    s.update(record("ATTITUDE", attitude_fields(yaw=vehicle_yaw), 1.0))
+    flags = M.GIMBAL_DEVICE_FLAGS_PITCH_LOCK | M.GIMBAL_DEVICE_FLAGS_YAW_IN_EARTH_FRAME
+    s.update(
+        record(
+            "GIMBAL_DEVICE_ATTITUDE_STATUS",
+            gimbal_fields(0.1, camera_north, flags),
+            1.0,
+        )
+    )
+    assert gimbal(s) == (
+        pytest.approx(0.1, abs=1e-4),
+        pytest.approx(relative, abs=1e-4),
+    )
+
+
+def test_gimbal_yaw_frame_from_older_flags():
+    # Neither frame flag: YAW_LOCK means north, no YAW_LOCK means the nose (common.xml).
+    s = state_with_vehicle()
+    s.update(record("ATTITUDE", attitude_fields(yaw=1.0), 1.0))
+    lock = M.GIMBAL_DEVICE_FLAGS_YAW_LOCK
+    s.update(
+        record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(0.0, 1.2, lock), 1.0)
+    )
+    assert gimbal(s)[1] == pytest.approx(0.2, abs=1e-4)
+    s.update(record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(0.0, 1.2, 0), 1.0))
+    assert gimbal(s)[1] == pytest.approx(1.2, abs=1e-4)
+
+
+def test_gimbal_yaw_relative_to_north_needs_the_vehicle_yaw():
+    s = state_with_vehicle()
+    flags = M.GIMBAL_DEVICE_FLAGS_YAW_IN_EARTH_FRAME
+    s.update(
+        record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(0.2, 1.0, flags), 1.0)
+    )
+    assert gimbal(s) == (pytest.approx(0.2, abs=1e-4), None)
+
+
+def test_an_unknown_gimbal_attitude_is_null():
+    # The log stores NaN as null (records.json_safe).
+    s = state_with_vehicle()
+    s.update(record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(q=[None] * 4), 1.0))
+    assert gimbal(s) == (None, None)
+
+
+def test_only_the_primary_gimbal_of_our_vehicle_counts():
+    s = state_with_vehicle()
+    s.update(record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(0.3, 0.3), 1.0))
+    s.update(
+        record(
+            "GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(0.9, 0.9, device_id=2), 1.0
+        )
+    )
+    s.update(
+        record("GIMBAL_DEVICE_ATTITUDE_STATUS", gimbal_fields(0.9, 0.9), 1.0, (2, 1))
+    )
+    assert gimbal(s) == (pytest.approx(0.3, abs=1e-4), pytest.approx(0.3, abs=1e-4))
+
+
+def test_a_vehicle_without_a_gimbal_has_null_stale_gimbal_fields():
+    s = state_with_vehicle()
+    s.update(record("ATTITUDE", attitude_fields(), 1.0))
+    frame = s.frame(1.1, 1_800_000_001.1)
+    for name in ("gimbal_pitch_rad", "gimbal_yaw_rad"):
+        assert frame["fields"][name] == {"value": None, "stale": True}
+
+
+def test_recorded_gimbal_follows_what_the_bridge_sent():
+    # Each frame matches the schema. The gimbal fields reach every direction the bridge
+    # sent, and end centered after the last NEUTRAL.
+    validator = schema_validator()
+    state = TelemetryState("sitl")
+    sent, reached = [], set()
+    for r in load_records(GIMBAL_FIXTURE):
+        if r["dir"] == "out":
+            f = r["fields"]
+            neutral = f["flags"] == M.GIMBAL_MANAGER_FLAGS_NEUTRAL
+            target = (0.0, 0.0) if neutral else (f["pitch"], f["yaw"])
+            if not sent or sent[-1] != target:
+                sent.append(target)
+            continue
+        state.update(r)
+        frame = state.frame(r["t_mono"], r["t_unix"])
+        assert list(validator.iter_errors(frame)) == []
+        v = values(frame)
+        if v["gimbal_pitch_rad"] is None:
+            continue
+        for target in sent:
+            if (
+                abs(v["gimbal_pitch_rad"] - target[0]) < 0.02
+                and abs(v["gimbal_yaw_rad"] - target[1]) < 0.02
+            ):
+                reached.add(target)
+    assert len(sent) == 4  # right and down, center, left and up, center
+    assert set(sent) == reached
+    assert sent[0] == (pytest.approx(-0.349, abs=1e-3), pytest.approx(0.611, abs=1e-3))
+    assert gimbal(state) == (pytest.approx(0.0, abs=0.02), pytest.approx(0.0, abs=0.02))

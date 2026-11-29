@@ -34,6 +34,9 @@ services:
       # Cockpit controls from fly-controls (ground/controls), which runs on this computer
       # because it reads the USB joystick. The bridge passes them to SITL only.
       - "127.0.0.1:8766:8766/udp"
+      # Head angles from the head tracker (fly-look now, the Quest app later). The bridge
+      # points the simulator's camera gimbal there.
+      - "127.0.0.1:8767:8767/udp"
     volumes:
       - bridge-logs:/data/logs
 

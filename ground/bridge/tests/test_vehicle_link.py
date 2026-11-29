@@ -125,6 +125,7 @@ def test_first_vehicle_heartbeat_requests_every_stream_and_the_simulator_check()
         (33, 100_000),
         (1, 500_000),
         (245, 500_000),
+        (285, 100_000),
     ]
     param_reads = [m for m in conn.mav.sent if m.get_type() == "PARAM_REQUEST_READ"]
     assert [m.param_id for m in param_reads] == ["SIM_SPEEDUP"]
@@ -137,10 +138,10 @@ def test_every_message_and_event_is_recorded_in_order():
     summary = [(r["dir"], r.get("type") or r.get("event")) for r in records]
     assert summary[0] == ("event", "connected")
     assert summary[1:3] == [("in", "HEARTBEAT"), ("in", "HEARTBEAT")]
-    assert summary[3:9] == [("out", "COMMAND_LONG")] * 5 + [
+    assert summary[3:10] == [("out", "COMMAND_LONG")] * 6 + [
         ("out", "PARAM_REQUEST_READ")
     ]
-    assert summary[9:] == [("in", "ATTITUDE"), ("event", "disconnected")]
+    assert summary[10:] == [("in", "ATTITUDE"), ("event", "disconnected")]
     assert all(r["allowed"] for r in records if r["dir"] == "out")
 
 

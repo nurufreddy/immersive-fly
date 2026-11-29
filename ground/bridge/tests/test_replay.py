@@ -36,7 +36,7 @@ from fly_bridge.replay import (
     scan_log,
 )
 from fly_bridge.server import TelemetryServer
-from fly_bridge.telemetry import MESSAGES as TELEMETRY_MESSAGES
+from fly_bridge.telemetry import CORE_MESSAGES as TELEMETRY_MESSAGES
 from fly_bridge.watch import format_frame
 
 QHOVER = 18
@@ -200,7 +200,9 @@ def test_a_pass_starts_when_all_telemetry_has_arrived(tmp_path):
     assert r.begin_t == info.ready_t
     frame = r.frame()
     stale = [name for name, field in frame["fields"].items() if field["stale"]]
-    assert stale == []  # a loop never starts with a grey HUD
+    # A loop never starts with a grey HUD. This flight was recorded before the
+    # simulator had a gimbal, so only the gimbal fields are unknown.
+    assert stale == ["gimbal_pitch_rad", "gimbal_yaw_rad"]
     for name in (
         "roll_rad",
         "airspeed_m_s",

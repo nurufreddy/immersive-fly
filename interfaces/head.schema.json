@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nurufreddy/immersive-fly/blob/main/interfaces/head.schema.json",
+  "title": "Head packet",
+  "description": "Where the pilot looks, sent by the head tracker to the bridge over UDP, 50 times per second: by the Quest app later, by fly-look (ground/controls) until then. The bridge points the camera gimbal there with GIMBAL_MANAGER_SET_PITCHYAW, in SITL only for now. Head angles only move the gimbal. They never control flight.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "version", "session", "sequence", "state", "yaw_rad", "pitch_rad", "detail"],
+  "properties": {
+    "type": { "const": "head" },
+    "version": { "const": 1, "description": "Changes when the packet format changes." },
+    "session": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A random ID for one run of the head tracker. A new run starts a new session."
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Counts up by one per packet within a session. The bridge ignores a packet that is not newer than the last one it took from the same session."
+    },
+    "state": {
+      "enum": ["active", "lost", "stopped"],
+      "description": "active: yaw_rad and pitch_rad say where the pilot looks. lost: the tracker lost the head, for example the headset was taken off, so the bridge centers the camera at once. stopped: the head tracker is closing normally, and the bridge centers the camera."
+    },
+    "yaw_rad": {
+      "type": ["number", "null"],
+      "minimum": -3.1416,
+      "maximum": 3.1416,
+      "description": "Left or right of straight ahead in the cockpit, in radians: positive is right. The camera turns with the plane, like a head in the cockpit. null unless the state is active."
+    },
+    "pitch_rad": {
+      "type": ["number", "null"],
+      "minimum": -1.5708,
+      "maximum": 1.5708,
+      "description": "Up or down from level, in radians: positive is up. The gimbal holds this relative to the horizon, so looking level shows the horizon even while the plane pitches. null unless the state is active."
+    },
+    "detail": {
+      "type": ["string", "null"],
+      "maxLength": 200,
+      "description": "Why the state is lost or stopped, for the cockpit display, for example \"Headset taken off\". null when active."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "state": { "const": "active" } } },
+      "then": { "properties": { "yaw_rad": { "type": "number" }, "pitch_rad": { "type": "number" } } },
+      "else": { "properties": { "yaw_rad": { "type": "null" }, "pitch_rad": { "type": "null" } } }
+    }
+  ]
+}

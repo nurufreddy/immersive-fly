@@ -1,7 +1,7 @@
 [project]
 name = "fly-controls"
 version = "0.1.0"
-description = "Immersive Fly cockpit controls: joystick, throttle and pedals to the bridge (SITL only)."
+description = "Immersive Fly cockpit controls: joystick, throttle and pedals, and a keyboard stand-in for head tracking, to the bridge (SITL only)."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,6 +10,7 @@ dependencies = [
 
 [project.scripts]
 fly-controls = "fly_controls.main:main"
+fly-look = "fly_controls.look:main"
 
 [dependency-groups]
 dev = [

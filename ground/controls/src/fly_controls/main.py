@@ -40,12 +40,10 @@ DEFAULT_ADDRESS = "127.0.0.1:8766"
 _print = functools.partial(print, flush=True)
 
 
-def parse_address(text: str) -> tuple[str, int]:
+def parse_address(text: str, example: str = DEFAULT_ADDRESS) -> tuple[str, int]:
     host, sep, port = text.rpartition(":")
     if not sep or not host or not port.isdigit() or not 1 <= int(port) <= 65535:
-        raise argparse.ArgumentTypeError(
-            f'"{text}" is not host:port, like {DEFAULT_ADDRESS}'
-        )
+        raise argparse.ArgumentTypeError(f'"{text}" is not host:port, like {example}')
     return host, int(port)
 
 

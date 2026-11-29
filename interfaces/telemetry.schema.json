@@ -62,6 +62,23 @@
         }
       }
     },
+    "head": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "detail"],
+      "description": "Only from a bridge connected to SITL, which takes head angles from the head tracker (M7) and points the camera gimbal there. Frames from a bridge on a real vehicle, and replayed frames, do not have it.",
+      "properties": {
+        "state": {
+          "enum": ["active", "lost", "off"],
+          "description": "active: the camera follows the pilot's head. lost: the head angles stopped, for example the headset was taken off, and the camera is centered. off: no head tracker."
+        },
+        "detail": {
+          "type": ["string", "null"],
+          "maxLength": 200,
+          "description": "Why head tracking is lost or off, for example \"No head angles from the head tracker.\". null when active."
+        }
+      }
+    },
     "link": {
       "type": "object",
       "additionalProperties": false,
@@ -92,7 +109,7 @@
         "altitude_rel_m",
         "battery_voltage_v", "battery_current_a", "battery_remaining_percent",
         "flight_mode", "armed",
-        "vtol_state", "landed_state"
+        "vtol_state", "landed_state", "gimbal_pitch_rad", "gimbal_yaw_rad"
       ],
       "properties": {
         "roll_rad": { "$ref": "#/$defs/angle", "description": "Roll from ATTITUDE. Positive is right wing down." },
@@ -134,7 +151,9 @@
           "$ref": "#/$defs/vtol_state",
           "description": "From EXTENDED_SYS_STATE: hovering on the lift motors (multicopter), flying on the wing (fixed_wing), or between the two."
         },
-        "landed_state": { "$ref": "#/$defs/landed_state", "description": "From EXTENDED_SYS_STATE." }
+        "landed_state": { "$ref": "#/$defs/landed_state", "description": "From EXTENDED_SYS_STATE." },
+        "gimbal_pitch_rad": { "$ref": "#/$defs/angle", "description": "Where the camera gimbal points, up or down from the horizon: positive is up. From GIMBAL_DEVICE_ATTITUDE_STATUS. null on a vehicle without a gimbal." },
+        "gimbal_yaw_rad": { "$ref": "#/$defs/angle", "description": "Where the camera gimbal points, left or right of the nose: positive is right, -pi to pi. From GIMBAL_DEVICE_ATTITUDE_STATUS. null on a vehicle without a gimbal." }
       }
     }
   },

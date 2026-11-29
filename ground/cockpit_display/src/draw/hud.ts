@@ -4,6 +4,7 @@ import type { Layout } from "../layout";
 import type { HudView } from "../model";
 import { theme } from "../theme";
 import { drawAlert } from "./alert";
+import { drawCamera } from "./camera";
 import type { Ctx } from "./canvas";
 import { drawHeading } from "./heading";
 import { drawAircraft, drawHorizon, drawRollScale, drawVignette } from "./horizon";
@@ -25,6 +26,8 @@ export function drawHud(ctx: Ctx, layout: Layout, view: HudView, timeS: number):
   part(ctx, () => drawHeading(ctx, layout, view));
   part(ctx, () => drawMode(ctx, layout, view));
   part(ctx, () => drawStatusChips(ctx, layout, view));
+  const camera = view.camera;
+  if (camera !== null) part(ctx, () => drawCamera(ctx, layout, camera));
   part(ctx, () => drawFlightState(ctx, layout, view));
   const replay = view.replay;
   if (replay !== null) part(ctx, () => drawReplay(ctx, layout, replay));

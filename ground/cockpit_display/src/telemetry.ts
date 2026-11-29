@@ -49,6 +49,11 @@ export interface Fields {
   readonly armed: Field<boolean>;
   readonly vtol_state: Field<VtolState>;
   readonly landed_state: Field<LandedState>;
+  /** Where the camera gimbal points: up or down from the horizon, positive up. null
+   * on a vehicle without a gimbal. */
+  readonly gimbal_pitch_rad: Field<number>;
+  /** Left or right of the nose, positive right, -pi to pi. */
+  readonly gimbal_yaw_rad: Field<number>;
 }
 
 export interface Link {
@@ -70,15 +75,18 @@ export interface Replay {
   readonly duration_s: number;
 }
 
-export const CONTROLS_STATES = ["active", "lost", "off"] as const;
-export type ControlsState = (typeof CONTROLS_STATES)[number];
+export const INPUT_STATES = ["active", "lost", "off"] as const;
+export type InputState = (typeof INPUT_STATES)[number];
 
-/** Only in frames from a bridge connected to SITL, which takes stick input from fly-controls. */
-export interface Controls {
-  /** active: the cockpit sticks fly the simulator. lost: they stopped, and control went
-   * back to the radio. off: no stick input. */
-  readonly state: ControlsState;
-  /** Why the sticks are lost or off, for example "Unplugged: Extreme 3D". null when active. */
+/**
+ * An input the bridge passes to the simulator: the cockpit sticks ("controls", M6) or the
+ * head tracker ("head", M7). Only in frames from a bridge connected to SITL.
+ */
+export interface InputStatus {
+  /** active: the input is in use. lost: it stopped, so the bridge gave control back to the
+   * radio (sticks) or centered the camera (head). off: there is no such input. */
+  readonly state: InputState;
+  /** Why it is lost or off, for example "Unplugged: Extreme 3D". null when active. */
   readonly detail: string | null;
 }
 
@@ -93,7 +101,9 @@ export interface TelemetryFrame {
   /** Present only when the frame comes from a recording, not a live vehicle. */
   readonly replay?: Replay;
   /** Present only when the bridge is connected to SITL (M6 cockpit controls). */
-  readonly controls?: Controls;
+  readonly controls?: InputStatus;
+  /** Present only when the bridge is connected to SITL (M7 head tracking). */
+  readonly head?: InputStatus;
 }
 
 export type ParseResult =
@@ -123,6 +133,8 @@ const FIELD_KINDS = {
   armed: "flag",
   vtol_state: "vtol",
   landed_state: "landed",
+  gimbal_pitch_rad: "number",
+  gimbal_yaw_rad: "number",
 } as const satisfies Record<keyof Fields, Kind>;
 
 export const FIELD_NAMES = Object.keys(FIELD_KINDS) as ReadonlyArray<keyof Fields>;
@@ -171,19 +183,10 @@ export function readFrame(data: unknown): ParseResult {
     replay = { log: r.log, position_s: r.position_s, duration_s: r.duration_s };
   }
 
-  let controls: Controls | undefined;
-  if (data.controls !== undefined) {
-    const c = data.controls;
-    if (
-      !isRecord(c) ||
-      typeof c.state !== "string" ||
-      !(CONTROLS_STATES as readonly string[]).includes(c.state) ||
-      (c.detail !== null && typeof c.detail !== "string")
-    ) {
-      return fail("controls is not a valid controls key");
-    }
-    controls = { state: c.state as ControlsState, detail: c.detail };
-  }
+  const controls = readInput(data.controls);
+  if (controls === null) return fail("controls is not a valid controls key");
+  const head = readInput(data.head);
+  if (head === null) return fail("head is not a valid head key");
 
   const rawFields = data.fields;
   if (!isRecord(rawFields)) return fail("fields is missing");
@@ -206,8 +209,23 @@ export function readFrame(data: unknown): ParseResult {
       fields: fields as unknown as Fields,
       ...(replay === undefined ? {} : { replay }),
       ...(controls === undefined ? {} : { controls }),
+      ...(head === undefined ? {} : { head }),
     },
   };
+}
+
+/** An optional input status key: undefined when absent, null when it is not valid. */
+function readInput(raw: unknown): InputStatus | undefined | null {
+  if (raw === undefined) return undefined;
+  if (
+    !isRecord(raw) ||
+    typeof raw.state !== "string" ||
+    !(INPUT_STATES as readonly string[]).includes(raw.state) ||
+    (raw.detail !== null && typeof raw.detail !== "string")
+  ) {
+    return null;
+  }
+  return { state: raw.state as InputState, detail: raw.detail };
 }
 
 function readField(raw: unknown, kind: Kind): Field<unknown> | null {

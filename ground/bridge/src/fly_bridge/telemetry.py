@@ -8,7 +8,8 @@ Staleness: a field is stale when the message that carries it has not arrived for
 more than STALE_AFTER_S. The HEARTBEAT fields (flight_mode, armed) use
 LINK_LOST_AFTER_S instead: HEARTBEAT comes once per second, so a 1 s limit would
 flag it stale between two beats. A stale field keeps its last value, so a
-display can grey it out. A field that never arrived is null and stale.
+display can grey it out. A field that never arrived is null and stale, for example
+the gimbal fields on a vehicle without a gimbal.
 """
 
 from __future__ import annotations
@@ -74,9 +75,17 @@ FIELDS = (
     Field("armed", "HEARTBEAT"),
     Field("vtol_state", "EXTENDED_SYS_STATE"),
     Field("landed_state", "EXTENDED_SYS_STATE"),
+    Field("gimbal_pitch_rad", "GIMBAL_DEVICE_ATTITUDE_STATUS", 4),
+    Field("gimbal_yaw_rad", "GIMBAL_DEVICE_ATTITUDE_STATUS", 4),
 )
 FIELD_NAMES = tuple(field.name for field in FIELDS)
 MESSAGES = frozenset(field.message for field in FIELDS)
+# Only a vehicle with a camera gimbal sends these. The others come from every ArduPilot.
+OPTIONAL_MESSAGES = frozenset({"GIMBAL_DEVICE_ATTITUDE_STATUS"})
+CORE_MESSAGES = MESSAGES - OPTIONAL_MESSAGES
+# The primary gimbal. ArduPilot numbers its mounts from 1 (MNT1 is 1). A gimbal that
+# reports for itself, as its own MAVLink component, sends 0.
+PRIMARY_GIMBAL_IDS = (0, 1)
 
 
 def _finite(value) -> float | None:
@@ -85,6 +94,21 @@ def _finite(value) -> float | None:
         return None
     value = float(value)
     return value if math.isfinite(value) else None
+
+
+def _wrap_pi(angle: float) -> float:
+    """The same angle, -pi to pi."""
+    return math.remainder(angle, math.tau)
+
+
+def _pitch_yaw(q) -> tuple[float | None, float | None]:
+    """Pitch and yaw in radians from a quaternion (w, x, y, z). None when unknown."""
+    if not q or len(q) != 4 or any(_finite(v) is None for v in q):
+        return None, None
+    w, x, y, z = (float(v) for v in q)
+    pitch = math.asin(max(-1.0, min(1.0, 2.0 * (w * y - z * x))))
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+    return pitch, yaw
 
 
 class TelemetryState:
@@ -168,6 +192,24 @@ class TelemetryState:
             vtol_state=VTOL_STATES.get(f["vtol_state"]),
             landed_state=LANDED_STATES.get(f["landed_state"]),
         )
+
+    def _gimbal_device_attitude_status(self, f: Mapping) -> None:
+        # The attitude is a quaternion (w, x, y, z). Pitch is always relative to the
+        # horizon. Yaw is relative to the nose or to north, as the flags say (MAVLink
+        # common.xml, GIMBAL_DEVICE_ATTITUDE_STATUS). Frames always give it relative
+        # to the nose, which is what a pilot turning their head means by left and right.
+        if f.get("gimbal_device_id") not in PRIMARY_GIMBAL_IDS:
+            return
+        pitch, yaw = _pitch_yaw(f["q"])
+        flags = f["flags"]
+        earth_frame = bool(flags & _MAV.GIMBAL_DEVICE_FLAGS_YAW_IN_EARTH_FRAME) or (
+            not flags & _MAV.GIMBAL_DEVICE_FLAGS_YAW_IN_VEHICLE_FRAME
+            and bool(flags & _MAV.GIMBAL_DEVICE_FLAGS_YAW_LOCK)
+        )
+        if earth_frame and yaw is not None:
+            vehicle_yaw = self._values["yaw_rad"]
+            yaw = None if vehicle_yaw is None else _wrap_pi(yaw - vehicle_yaw)
+        self._values.update(gimbal_pitch_rad=pitch, gimbal_yaw_rad=yaw)
 
     def frame(self, now_mono: float, now_unix: float) -> dict:
         """The telemetry frame at time `now_mono`, ready for JSON."""

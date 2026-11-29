@@ -5,3 +5,8 @@
 # which passes on the cockpit controls (M6, SITL only), and 255 is QGroundControl.
 MAV_GCS_SYSID 254
 MAV_GCS_SYSID_HI 255
+
+# The simulated camera gimbal on SERIAL5 (M7, entrypoint.sh starts it). It speaks MAVLink
+# Gimbal Protocol v2: ArduPilot is its gimbal manager and passes on our pitch and yaw.
+MNT1_TYPE 6
+SERIAL5_PROTOCOL 2

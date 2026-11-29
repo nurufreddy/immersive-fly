@@ -8,6 +8,7 @@ import { Smoother, wrapTwoPi } from "./smoothing";
 import {
   type Field,
   FRAME_VERSION,
+  type InputStatus,
   parseFrame,
   type Source,
   type TelemetryFrame,
@@ -40,11 +41,22 @@ export interface ReplayView {
   readonly durationS: number;
 }
 
-/** The cockpit sticks (M6, SITL only). */
-export interface ControlsView {
-  /** active: the sticks fly the simulator. lost: they stopped and the radio has control. */
+/** The cockpit sticks (M6) or the head tracker (M7), SITL only. */
+export interface InputView {
+  /** active: in use. lost: it stopped (sticks: the radio has control; head: the camera
+   * is centered). */
   readonly state: "active" | "lost";
   /** false when the frames stopped coming: draw it grey. */
+  readonly live: boolean;
+}
+
+/** Where the camera gimbal points (M7). */
+export interface CameraView {
+  /** Radians, smoothed. Left or right of the nose, positive right, -pi to pi. */
+  readonly yaw: number;
+  /** Radians, smoothed. Up or down from the horizon, positive up. */
+  readonly pitch: number;
+  /** false: the gimbal stopped reporting, so draw it grey. */
   readonly live: boolean;
 }
 
@@ -78,7 +90,11 @@ export interface HudView {
   /** Set when the frames come from a recording. The HUD then says REPLAY. */
   readonly replay: ReplayView | null;
   /** null when fly-controls is off, or the bridge has no cockpit controls. */
-  readonly controls: ControlsView | null;
+  readonly controls: InputView | null;
+  /** null when no head tracker runs, or the bridge has no head tracking. */
+  readonly head: InputView | null;
+  /** null when the vehicle has no camera gimbal, or has not said where it points. */
+  readonly camera: CameraView | null;
   /**
    * CONTROLS LOST, shown below the horizon and not in the middle: the instruments are still
    * live and the pilot needs them. null while the alert in the middle shows, because that
@@ -104,6 +120,8 @@ export class HudModel {
   private readonly altitude = new Smoother(theme.motion.tapeSmoothS);
   private readonly climb = new Smoother(theme.motion.tapeSmoothS);
   private readonly throttle = new Smoother(theme.motion.tapeSmoothS);
+  private readonly cameraYaw = new Smoother(theme.motion.cameraSmoothS, "pi");
+  private readonly cameraPitch = new Smoother(theme.motion.cameraSmoothS, "pi");
 
   /** Messages that were not usable frames, and the reason for the last one. */
   invalidFrames = 0;
@@ -151,6 +169,8 @@ export class HudModel {
     this.altitude.update(f.altitude_rel_m.value, dt);
     this.climb.update(f.climb_rate_m_s.value, dt);
     this.throttle.update(f.throttle_percent.value, dt);
+    this.cameraYaw.update(f.gimbal_yaw_rad.value, dt);
+    this.cameraPitch.update(f.gimbal_pitch_rad.value, dt);
   }
 
   view(nowS: number): HudView {
@@ -195,9 +215,22 @@ export class HudModel {
       linkOk: alert === null && fresh && frame !== null && !frame.link.lost,
       alert,
       replay: replayView(frame),
-      controls: controlsView(frame, fresh),
+      controls: inputView(frame?.controls, fresh),
+      head: inputView(frame?.head, fresh),
+      camera: this.cameraView(f, live),
       controlsAlert: alert === null ? controlsAlert(frame) : null,
     };
+  }
+
+  private cameraView(
+    f: TelemetryFrame["fields"] | undefined,
+    live: (field: Field<unknown> | undefined) => boolean,
+  ): CameraView | null {
+    const yaw = this.cameraYaw.value;
+    const pitch = this.cameraPitch.value;
+    if (f === undefined || yaw === null || pitch === null) return null;
+    if (f.gimbal_yaw_rad.value === null || f.gimbal_pitch_rad.value === null) return null;
+    return { yaw, pitch, live: live(f.gimbal_yaw_rad) && live(f.gimbal_pitch_rad) };
   }
 
   private alert(nowS: number): Alert | null {
@@ -279,10 +312,9 @@ function replayView(frame: TelemetryFrame | null): ReplayView | null {
   };
 }
 
-function controlsView(frame: TelemetryFrame | null, fresh: boolean): ControlsView | null {
-  const controls = frame?.controls;
-  if (controls === undefined || controls.state === "off") return null;
-  return { state: controls.state, live: fresh };
+function inputView(input: InputStatus | undefined, fresh: boolean): InputView | null {
+  if (input === undefined || input.state === "off") return null;
+  return { state: input.state, live: fresh };
 }
 
 function controlsAlert(frame: TelemetryFrame | null): Alert | null {

@@ -193,11 +193,10 @@ function batteryChip(ctx: Ctx, layout: Layout, view: HudView): Chip {
   };
 }
 
-const STICKS = "STICKS";
-
 /**
- * Bottom center: ARMED or DISARMED, the STICKS pill while fly-controls runs (green dot: the
- * cockpit sticks fly the simulator, red: they stopped), then the VTOL and landed state.
+ * Bottom center: ARMED or DISARMED, then a pill for each input the bridge passes on:
+ * STICKS while fly-controls runs, HEAD while a head tracker runs (green dot: in use, red:
+ * it stopped). Then the VTOL and landed state.
  */
 export function drawFlightState(ctx: Ctx, layout: Layout, view: HudView): void {
   const r = layout.bottom;
@@ -210,18 +209,32 @@ export function drawFlightState(ctx: Ctx, layout: Layout, view: HudView): void {
   const pillSize = font(ctx, theme.type.chip, u);
   const pad = 1.6 * u;
   const pillWidth = trackedWidth(ctx, label, theme.captionTracking, pillSize) + 2 * pad;
-  const sticks = view.controls;
   const dot = 0.55 * u;
-  const sticksWidth =
-    sticks === null
-      ? 0
-      : pad + 2 * dot + 0.9 * u + trackedWidth(ctx, STICKS, theme.captionTracking, pillSize) + pad;
-  const sticksSpace = sticks === null ? 0 : sticksWidth + 1 * u;
+  const inputs = [
+    { label: "STICKS", input: view.controls },
+    { label: "HEAD", input: view.head },
+  ].flatMap(({ label, input }) =>
+    input === null
+      ? []
+      : [
+          {
+            label,
+            input,
+            width:
+              pad +
+              2 * dot +
+              0.9 * u +
+              trackedWidth(ctx, label, theme.captionTracking, pillSize) +
+              pad,
+          },
+        ],
+  );
+  const inputsSpace = inputs.reduce((sum, pill) => sum + pill.width + 1 * u, 0);
   const details = [view.vtol, view.landed].filter((text): text is string => text !== null);
   const detailText = details.join("  ·  ");
   font(ctx, theme.type.status, u);
   const detailWidth = detailText === "" ? 0 : ctx.measureText(detailText).width + 1.6 * u;
-  const total = Math.min(pillWidth + sticksSpace + detailWidth, r.w);
+  const total = Math.min(pillWidth + inputsSpace + detailWidth, r.w);
   let x = r.x + r.w / 2 - total / 2;
 
   // Armed means the motors can spin. Green, like a switch that is on.
@@ -241,19 +254,19 @@ export function drawFlightState(ctx: Ctx, layout: Layout, view: HudView): void {
   tracked(ctx, label, x + pad, mid, "left", theme.captionTracking, pillSize);
   x += pillWidth;
 
-  if (sticks !== null) {
+  for (const { label: name, input, width } of inputs) {
     x += 1 * u;
-    const ok = sticks.state === "active";
-    glass(ctx, x, r.y, sticksWidth, h, h / 2, u);
+    const ok = input.state === "active";
+    glass(ctx, x, r.y, width, h, h / 2, u);
     ctx.beginPath();
     ctx.arc(x + pad + dot, mid, dot, 0, 2 * Math.PI);
-    ctx.fillStyle = !sticks.live ? c.stale : ok ? c.ok : c.warning;
+    ctx.fillStyle = !input.live ? c.stale : ok ? c.ok : c.warning;
     ctx.fill();
     font(ctx, theme.type.chip, u);
     ctx.textBaseline = "middle";
-    ctx.fillStyle = !sticks.live ? c.stale : ok ? c.secondary : c.warning;
-    tracked(ctx, STICKS, x + pad + 2 * dot + 0.9 * u, mid, "left", theme.captionTracking, pillSize);
-    x += sticksWidth;
+    ctx.fillStyle = !input.live ? c.stale : ok ? c.secondary : c.warning;
+    tracked(ctx, name, x + pad + 2 * dot + 0.9 * u, mid, "left", theme.captionTracking, pillSize);
+    x += width;
   }
   x += 1.6 * u;
 
