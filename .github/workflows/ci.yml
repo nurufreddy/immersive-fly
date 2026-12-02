@@ -306,6 +306,35 @@ jobs:
       - name: Tests
         run: uv run pytest
 
+  # Checks the VR app's core logic (vr_app/Assets/Scripts/Core) with plain .NET, no Unity and
+  # no headset: reading telemetry, head angles and head packets, against the schemas in
+  # interfaces/. Under a minute, so it runs on every change.
+  vr-core:
+    name: VR app core (C#)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: vr_app/Core.Tests
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the locked packages
+        run: dotnet restore --locked-mode
+
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Tests
+        run: dotnet test --no-restore
+
   # Checks and builds the cockpit display. It takes under a minute, so it runs on every change.
   cockpit-display:
     name: Cockpit display (web)
@@ -346,7 +375,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [repo-checks, changes, integration, bridge, controls, cockpit-display]
+    needs: [repo-checks, changes, integration, bridge, controls, vr-core, cockpit-display]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

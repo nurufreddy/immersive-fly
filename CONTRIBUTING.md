@@ -63,6 +63,7 @@ Checks today:
 - Integration (amd64 and arm64): builds the simulator, bridge and cockpit display images natively, starts them in compose, runs `sim/smoke_test.py` on ports 5760 and 5762, then the live bridge test (WebSocket frames checked against `interfaces/telemetry.schema.json`), then the live controls test (stick packets into the simulator through the bridge, and back to the radio on silence, failsafe and stop), then the live head tracking test (head packets turn the simulated gimbal, which is centered again on silence, a lost head and a stop), checks that the bridge wrote its log, and checks that nginx serves the cockpit display. Then it stops the simulator and the bridge, starts fly-replay on the log the bridge wrote, and runs the live test against the replay. It only runs when `sim/`, `ground/bridge/`, `ground/cockpit_display/`, `interfaces/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
 - Bridge (Python): in `ground/bridge`, installs the packages locked in `uv.lock`, then runs ruff (lint and format check) and pytest. Runs on every change.
 - Controls (Python): the same for fly-controls and fly-look in `ground/controls`. Its tests use pretend devices and a pseudo-terminal, so no joystick or keyboard is needed. Runs on every change.
+- VR app core (C#): in `vr_app/Core.Tests`, installs the packages locked in `packages.lock.json`, then runs `dotnet format` (formatting check) and the NUnit tests of the VR app's core logic. No Unity is needed. Runs on every change.
 - Cockpit display (web): in `ground/cockpit_display`, installs the packages locked in `package-lock.json`, then runs Biome (lint and format check), the TypeScript type check, the Vitest tests and the build. Runs on every change.
 
 Run the Python checks locally before you push, in `ground/bridge` and in `ground/controls`:
@@ -82,6 +83,14 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+```
+
+And the VR app core checks, with the .NET 10 SDK (or in Docker, see `vr_app/README.md`):
+
+```bash
+cd vr_app/Core.Tests
+dotnet format --verify-no-changes
+dotnet test
 ```
 
 Each folder's README lists the commands to run its checks locally.

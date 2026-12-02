@@ -31,7 +31,7 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | `ground/controls/` | `fly-controls`: reads the cockpit joystick, throttle and pedals and sends them to the bridge, for the simulator. `fly-look`: the arrow keys as a stand-in head tracker. | M6, M7 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
 | `tools/` | Other dev tools | Later |
-| `vr_app/` | Quest app (Unity) | Later |
+| `vr_app/` | The Quest 3 app (Unity 6.3 LTS). Its core logic and tests now, the Unity project next. | M8 |
 | `chair/` | Motion chair interface (chair team) | Later |
 | `docs/` | Design notes and research | Any time |
 
@@ -49,8 +49,9 @@ Each milestone has a GitHub issue and merges through a pull request with CI pass
 | M5: Log replay | Play a JSONL log into the same WebSocket at real speed | The display works with SITL turned off |
 | M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | A USB joystick flies the sim plane through the bridge, and unplugging a device gives control back to the radio within half a second, shown on the HUD |
 | M7: Gimbal in SITL | Head angles move a simulated camera gimbal (MAVLink Gimbal Protocol v2) through the bridge | The simulated gimbal follows head angles sent to the bridge and centers when they stop, and the HUD shows where the camera points |
+| M8: VR app (Quest 3) | The first Unity app: a remote view (camera video with the HUD), a local view (the real cockpit through passthrough), and head tracking that turns the camera. Part 1 is its core logic and LAN mode. | In the Quest 3, the HUD shows live telemetry, turning the head turns the camera in the simulator, and the two views switch |
 
-Later, not scheduled yet: camera video and the HUD in the Quest app, head tracking from the Quest (it sends the same head angles as `fly-look`), head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
+Later, not scheduled yet: hand and body tracking in the headset, the live video stream from the drone's camera, one protocol document for the VR app, drone and chair, head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
 
 ## Safety rules
 
@@ -91,6 +92,8 @@ uv run watch-telemetry
 | UDP 8766 | Bridge, cockpit controls from fly-controls (simulator only) |
 | UDP 8767 | Bridge, head angles from fly-look or the Quest app (simulator only) |
 | 8080 | Cockpit display (<http://127.0.0.1:8080>) |
+
+Every port listens on this computer only. The Quest headset is another device on the Wi-Fi, so it needs LAN mode, which opens the telemetry (8765) and head angle (8767) ports to the network: `docker compose -f compose.yaml -f compose.lan.yaml up` ([vr_app/README.md](vr_app/README.md)).
 
 Each folder's README has its own run and test steps.
 
