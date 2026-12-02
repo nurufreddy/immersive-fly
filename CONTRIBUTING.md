@@ -97,8 +97,8 @@ And the Unity tests, with Unity 6000.3.29f1 installed and the project closed in 
 
 ```bash
 UNITY=/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity
-$UNITY -batchmode -projectPath vr_app -runTests -testPlatform EditMode -testResults editmode.xml -logFile -
-$UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testResults playmode.xml -logFile -
+$UNITY -batchmode -projectPath vr_app -runTests -testPlatform EditMode -testResults /tmp/editmode.xml -logFile -
+$UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testResults /tmp/playmode.xml -logFile -
 ```
 
 Each folder's README lists the commands to run its checks locally.

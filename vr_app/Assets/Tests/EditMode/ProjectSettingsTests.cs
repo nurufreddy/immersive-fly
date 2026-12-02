@@ -1,6 +1,7 @@
 // The settings the Quest 3 app needs, checked so a change in the editor cannot quietly undo
 // them. ProjectSetup.cs is where they are set and why.
 
+using System.IO;
 using System.Linq;
 using ImmersiveFly.Vr.App;
 using ImmersiveFly.Vr.Editor;
@@ -14,6 +15,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
+using UnityEngine.XR.OpenXR.Features;
 using UnityEngine.XR.OpenXR.Features.Interactions;
 using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
 
@@ -68,6 +70,34 @@ namespace ImmersiveFly.Vr.EditModeTests
             {
                 Assert.That(openXr.GetFeature<MetaQuestFeature>().enabled, Is.True);
             }
+        }
+
+        [Test]
+        public void MetasOptionalFixesStayOff()
+        {
+            // Meta's Project Setup Tool offers these as optional fixes. They change how the app
+            // renders or builds, untested, so ProjectSetup keeps them off. If this fails, run
+            // Immersive Fly > Configure Project.
+            Assert.That(PlayerSettings.gpuSkinning, Is.False, "GPU skinning");
+            foreach (var group in new[] { BuildTargetGroup.Android, BuildTargetGroup.Standalone })
+            {
+                var openXr = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
+                Assert.That(On(openXr.GetFeature<SpaceWarpFeature>()), Is.False, group + ": SpaceWarp");
+                Assert.That(On(openXr.GetFeature<MetaXRSpaceWarp>()), Is.False, group + ": Meta XR SpaceWarp");
+                Assert.That(On(openXr.GetFeature<MetaXREyeTrackedFoveationFeature>()), Is.False, group + ": eye tracked foveation");
+            }
+            // SpaceWarp exists on Android, so the check above really looked at it there.
+            Assert.That(OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android).GetFeature<SpaceWarpFeature>(), Is.Not.Null);
+            Assert.That(
+                File.Exists("Assets/Plugins/Android/AndroidManifest.xml"),
+                Is.False,
+                "a saved Android manifest: Meta's SDK writes it when it builds");
+        }
+
+        /// <summary>A feature a platform does not have is off.</summary>
+        private static bool On(OpenXRFeature feature)
+        {
+            return feature != null && feature.enabled;
         }
 
         [Test]

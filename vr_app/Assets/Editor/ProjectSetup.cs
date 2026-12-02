@@ -54,6 +54,7 @@ namespace ImmersiveFly.Vr.Editor
             Xr(BuildTargetGroup.Android);
             Xr(BuildTargetGroup.Standalone);
             Meta();
+            NoSavedManifest();
             AssetDatabase.SaveAssets();
             Debug.Log("[Immersive Fly] Project configured for the Quest 3.");
         }
@@ -103,6 +104,9 @@ namespace ImmersiveFly.Vr.Editor
             PlayerSettings.graphicsJobs = true;
             PlayerSettings.graphicsJobMode = GraphicsJobMode.Legacy;
             PlayerSettings.stereoRenderingPath = StereoRenderingPath.Instancing;
+            // Skinning on the CPU, as tested. Meta lists GPU skinning as optional, for apps the
+            // CPU holds back; the only skinned meshes here are the two hands.
+            PlayerSettings.gpuSkinning = false;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
 
             AddDefine(NamedBuildTarget.Android, NoPinchButtons);
@@ -229,26 +233,61 @@ namespace ImmersiveFly.Vr.Editor
                 throw new System.InvalidOperationException("OpenXR has no settings for " + group + ".");
             }
             openXr.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
-            Enable<MetaXRFeature>(openXr);
-            Enable<OculusTouchControllerProfile>(openXr);
+            // Every feature that Meta's Project Setup Tool may switch is set here, so running
+            // this again always gives the tested setup.
+            Set<MetaXRFeature>(openXr, true);
+            Set<OculusTouchControllerProfile>(openXr, true);
+            // Fixed foveation: Meta's default in its "Meta XR" feature group.
+            Set<MetaXRFoveationFeature>(openXr, true);
+            // The Quest 3 has no eye tracking.
+            Set<MetaXREyeTrackedFoveationFeature>(openXr, false);
+            // SpaceWarp renders every other frame and has the headset make up the rest from
+            // motion vectors, which this app does not draw. Meta lists it as optional; off.
+            Set<SpaceWarpFeature>(openXr, false);
+            Set<MetaXRSpaceWarp>(openXr, false);
             if (group == BuildTargetGroup.Android)
             {
-                Enable<MetaQuestFeature>(openXr);
-                Enable<MetaXRSubsampledLayout>(openXr);
+                Set<MetaQuestFeature>(openXr, true);
+                Set<MetaXRSubsampledLayout>(openXr, true);
             }
             EditorUtility.SetDirty(openXr);
         }
 
-        private static void Enable<T>(OpenXRSettings settings)
+        private static void Set<T>(OpenXRSettings settings, bool enabled)
             where T : OpenXRFeature
         {
             var feature = settings.GetFeature<T>();
             if (feature == null)
             {
+                if (!enabled)
+                {
+                    return; // not on this platform (SpaceWarp is Android only), so it is off
+                }
                 throw new System.InvalidOperationException("OpenXR has no " + typeof(T).Name + ".");
             }
-            feature.enabled = true;
+            feature.enabled = enabled;
             EditorUtility.SetDirty(feature);
+        }
+
+        /// <summary>Meta's SDK writes the Android manifest at build time from these settings.
+        /// Its Project Setup Tool can also save a copy in Assets/Plugins/Android, which then
+        /// has to be kept in step by hand, so this removes it.</summary>
+        private static void NoSavedManifest()
+        {
+            const string manifest = "Assets/Plugins/Android/AndroidManifest.xml";
+            if (!File.Exists(manifest))
+            {
+                return;
+            }
+            AssetDatabase.DeleteAsset(manifest);
+            foreach (var folder in new[] { "Assets/Plugins/Android", "Assets/Plugins" })
+            {
+                if (AssetDatabase.IsValidFolder(folder) && Directory.GetFileSystemEntries(folder).Length == 0)
+                {
+                    AssetDatabase.DeleteAsset(folder);
+                }
+            }
+            Debug.Log("[Immersive Fly] Removed " + manifest + ": Meta's SDK writes the manifest when it builds.");
         }
 
         /// <summary>Meta's project config: what the app uses, written into the Android

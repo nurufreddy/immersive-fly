@@ -119,8 +119,8 @@ The Unity tests, with Unity closed, from the repo root:
 
 ```bash
 UNITY=/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity
-$UNITY -batchmode -projectPath vr_app -runTests -testPlatform EditMode -testResults editmode.xml -logFile -
-$UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testResults playmode.xml -logFile -
+$UNITY -batchmode -projectPath vr_app -runTests -testPlatform EditMode -testResults /tmp/editmode.xml -logFile -
+$UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testResults /tmp/playmode.xml -logFile -
 ```
 
 Unity exits with 0 when every test passes and 2 when one fails; the XML file lists each test. Run them without `-nographics`: the PlayMode tests draw the scene, and without a graphics device URP reports errors that a real GPU does not have.
@@ -129,7 +129,7 @@ A live test drives the whole loop with the real simulator and bridge: it turns t
 
 ```bash
 docker compose up -d sim bridge
-IMMERSIVE_FLY_LIVE=1 $UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testFilter LiveSitlTests -testResults live.xml -logFile -
+IMMERSIVE_FLY_LIVE=1 $UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testFilter LiveSitlTests -testResults /tmp/live.xml -logFile -
 docker compose down
 ```
 
@@ -138,10 +138,12 @@ The results list how long each turn took, from the head turning to the telemetry
 Meta's own check of the project for the Quest (its Project Setup Tool), as a JSON report:
 
 ```bash
-$UNITY -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.MetaSetupReport.Write -reportFile meta-report.json -quit -logFile -
+$UNITY -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.MetaSetupReport.Write -reportFile /tmp/meta-report.json -quit -logFile -
 ```
 
-Every Required and Recommended check passes, except "Newest Meta XR Simulator not installed" on a computer without the simulator.
+Every Required and Recommended check passes, except "Newest Meta XR Simulator not installed" on a computer without the simulator. Two Optional ones stay off on purpose: Application SpaceWarp (it needs motion vectors the app does not draw) and GPU skinning.
+
+In the editor, Meta's tool is a page in **Edit > Project Settings > Meta XR**. Read it, but do not press **Fix All**: its optional fixes change how the app renders and builds, untested. Settings change in `ProjectSetup.cs`. If someone pressed it, run **Immersive Fly > Configure Project** to put the tested settings back; an EditMode test fails until then.
 
 CI runs the .NET tests and checks the Unity version and the package versions (`VR app core (C#)`). It does not run Unity, which needs a license on the CI machine.
 

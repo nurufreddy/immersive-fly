@@ -151,6 +151,9 @@ crashlytics-build.properties
 # Editor settings that Unity's Visual Studio Code package writes for each person.
 /.vscode/
 
+# Test results: Unity saves a -testResults file name inside the project folder.
+/*.xml
+
 # Meta's SDK writes RuntimeActionBindings.json here before each build and deletes it after.
 # Nothing else in the app uses StreamingAssets; remove these lines if that changes.
 /[Aa]ssets/[Ss]treaming[Aa]ssets/
