@@ -406,3 +406,19 @@ def test_the_log_says_why_in_whole_sentences(caplog):
         == "No input from fly-controls."
     )
     assert udp_input.sentence(None) == "No reason given."
+
+
+def test_lan_mode_keeps_the_sticks_port_on_this_computer():
+    # compose.lan.yaml opens telemetry and head angles to the network for the headset.
+    # Stick input must only ever come from the ground PC itself.
+    lan = (REPO / "compose.lan.yaml").read_text()
+    mappings = [
+        line.strip()[2:].strip('"')
+        for line in lan.splitlines()
+        if line.strip().startswith('- "')
+    ]
+    assert [m for m in mappings if m.endswith(":8766/udp")] == [
+        "127.0.0.1:8766:8766/udp"
+    ]
+    assert "0.0.0.0:8765:8765" in mappings
+    assert "0.0.0.0:8767:8767/udp" in mappings
