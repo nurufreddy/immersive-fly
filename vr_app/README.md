@@ -1,24 +1,18 @@
 # vr_app
 
-The VR app for the Meta Quest 3 headset (M8). It will show the drone's camera video with a HUD, turn the camera when the pilot's head turns, and track the pilot's hands and body. It is built with Unity 6.3 LTS.
+The VR app for the Meta Quest 3 (M8). The pilot sees the drone's camera picture with the instruments, turns the camera by turning their head, can switch to the real cockpit through the headset's cameras, and sees their own hands and body tracked. It is a Unity 6.3 LTS project with Meta's XR Core SDK.
 
-M8 comes in two parts. Part 1, here now, is the app's core logic, tested without Unity or a headset. Part 2 is the Unity project for the Quest 3.
+## What the pilot sees
 
-## What is here (M8 part 1)
+- **Remote view** (the start view): the camera picture on a large panel. The panel sits where the camera points, so when the gimbal turns right the picture moves right with it, and what you see is in the direction it really is. Until the drone has a camera, a **stand-in** picture is drawn from the telemetry: a ground grid and the sky, seen from the drone's height and pointed where the gimbal points. In SITL, turning your head turns the picture through the whole loop: head packets to the bridge, the bridge to ArduPilot's simulated gimbal, and the gimbal's angles back in the telemetry.
+- **Local view**: the real cockpit through the headset's cameras (passthrough), to find the sticks or talk to the safety pilot.
+- **Instruments**, in both views, like a dashboard below straight ahead: flight mode, armed, speeds, altitude, attitude, heading, battery, throttle, the link, the head tracker, the sticks, and where the camera points. They follow the same rules, colors and alerts as the cockpit display (the logic is the display's, ported to C# and tested on the same cases).
+- **Hands** (Meta's hand models) and **body** (a small mirror figure in front and to the right). They are tracked and shown only; they control nothing.
 
-| Path | What it does |
+| To | Do |
 |---|---|
-| `Assets/Scripts/Core/Telemetry.cs` | Reads telemetry frames from the bridge ([interfaces/telemetry.schema.json](../interfaces/telemetry.schema.json)) for the HUD, with the same rules as the cockpit display. |
-| `Assets/Scripts/Core/HeadAngles.cs` | Turns the headset's orientation into yaw and pitch relative to straight ahead in the cockpit. Recentering makes the way the pilot faces straight ahead. |
-| `Assets/Scripts/Core/HeadPackets.cs` | Writes head packets ([interfaces/head.schema.json](../interfaces/head.schema.json)), the same packets fly-look sends. |
-| `Core.Tests/` | Tests for them, against the schemas and the cockpit display's recorded flight. |
-
-The core files have no Unity dependency, so plain .NET compiles and tests them, and Unity compiles the same files in part 2. They keep to C# 9, the version Unity 6 supports, and use Newtonsoft.Json 13.0.2, the version Unity's package ships.
-
-## Why Unity and Quest 3
-
-- **Quest 3** is the team's first target. The team also has a Quest 2 and an HTC Vive.
-- **Unity**, as the repo planned from the start. The team wants head, hand and body tracking. On Quest 3, body tracking is supported in Unity through Meta's Movement SDK, but in the Quest browser (WebXR) it is still an experimental setting. Unity also gives passthrough, so the pilot can see the real cockpit through the headset's cameras.
+| Switch views | Touch the VIEW button on the instruments with a fingertip, press A or X on a Touch controller, or V on the keyboard |
+| Recenter (make the way you face straight ahead) | Hold the Meta button on the right controller, or use the Quest's recenter; head tracking recenters with it |
 
 ## How the headset talks to the ground PC
 
@@ -26,12 +20,14 @@ The headset never talks to the drone. The bridge (`ground/bridge`) is the one pr
 
 | What | How | Format |
 |---|---|---|
-| Telemetry for the HUD | WebSocket `ws://<ground PC>:8765`, 20 frames per second | [telemetry.schema.json](../interfaces/telemetry.schema.json) |
+| Telemetry for the instruments | WebSocket `ws://<ground PC>:8765`, 20 frames per second | [telemetry.schema.json](../interfaces/telemetry.schema.json) |
 | Where the pilot looks | UDP `<ground PC>:8767`, 50 packets per second | [head.schema.json](../interfaces/head.schema.json) |
 
 The bridge points the camera gimbal where the pilot looks, in the simulator only for now. Head angles only move the gimbal. They never control flight.
 
-The headset is a separate device on the Wi-Fi, but the stack normally only listens on the ground PC itself. LAN mode opens the two ports above to the network:
+The app finds the bridge in `settings.json` (below). Without the file it uses `127.0.0.1`, the computer it runs on: right for the Unity editor on the ground PC.
+
+The headset is a separate device on the Wi-Fi, and the stack normally listens only on the ground PC itself. LAN mode opens the two ports above to the network:
 
 ```bash
 docker compose -f compose.yaml -f compose.lan.yaml up
@@ -39,40 +35,135 @@ docker compose -f compose.yaml -f compose.lan.yaml up
 
 The cockpit sticks port (8766) stays private to the ground PC. Anyone on the same network can read the telemetry and send head angles, so use LAN mode on a network you trust. On a Mac, `ipconfig getifaddr en0` shows the ground PC's address, for example `192.168.1.189`. University Wi-Fi often blocks devices from reaching each other. A phone hotspot or a small router of your own avoids that.
 
-## Run the tests
+## What you need
 
-With the .NET 10 SDK (`brew install --cask dotnet-sdk`, or from [dot.net](https://dotnet.microsoft.com/download)):
+- **Unity Hub** with **Unity 6000.3.29f1** (6.3 LTS) and Android Build Support. Hub 4 comes with a command-line tool that installs exactly that:
+
+  ```bash
+  brew install --cask unity-hub
+  ~/.unity/bin/unity install 6000.3.29f1 --changeset 96d2fe17529c --module android --child-modules
+  ```
+
+  Sign in to Unity Hub first (a free Unity account, Personal license). The download is about 9 GB with the Android modules (OpenJDK, Android SDK and NDK). Without the command line (on Windows, for example): in Unity Hub, **Installs > Install Editor**, choose **6000.3.29f1**, and tick **Android Build Support** with OpenJDK and the Android SDK and NDK. Every computer must use exactly this version: opening the project in another one rewrites its files, and CI checks the version.
+- For the headset: a **Quest 3 in developer mode** and a USB-C cable. Developer mode is turned on in the Meta Horizon phone app, after joining a developer team and verifying your account; Meta's [Device Setup](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/) page has the steps.
+- Optional: the [Meta XR Simulator](https://developers.meta.com/horizon/downloads/package/meta-xr-simulator-mac-arm) (a Mac app) to try the app in a simulated headset without a Quest.
+
+## Open the project
+
+In Unity Hub: **Projects > Add > Add project from disk**, choose `vr_app`, and open it with 6000.3.29f1. The first time, Unity downloads Meta's SDK (about 180 MB) and imports everything, which takes several minutes. Then open `Assets/Scenes/Cockpit.unity`.
+
+## Try it on the ground PC, without a headset
+
+1. Start the simulator and the bridge: `docker compose up` (from the repo root).
+2. In Unity, press **Play**.
+3. Look around with the arrow keys or WASD, or hold the right mouse button and move the mouse. **C** centers, **V** switches views.
+
+The instruments show the simulator, and the stand-in picture follows the gimbal as you look around: you are flying the head tracker like fly-look does. Unity logs a few OpenXR errors at Play, because there is no headset; they are harmless.
+
+## Build and install on the Quest 3
+
+1. Build the APK: in Unity, **Immersive Fly > Build APK**, or from the repo root:
+
+   ```bash
+   /Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.BuildApk.Build -quit -logFile -
+   ```
+
+   It writes `vr_app/Builds/ImmersiveFly.apk` (not in git), about 56 MB. The first build compiles every shader and all the C++ that IL2CPP makes from the C#: 23 minutes on an M3 Mac with 8 GB. Later builds reuse that work: about 2 minutes.
+2. Connect the Quest with USB-C and allow USB debugging in the headset when it asks. `adb` comes with Unity's Android tools:
+
+   ```bash
+   ADB=/Applications/Unity/Hub/Editor/6000.3.29f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb
+   $ADB devices                                  # the Quest should be listed as "device"
+   $ADB install -r vr_app/Builds/ImmersiveFly.apk
+   ```
+
+3. Tell the app where the ground PC is. Write a `settings.json` with the ground PC's address and put it in the app's folder on the Quest:
+
+   ```bash
+   echo '{ "bridge_host": "192.168.1.189" }' > settings.json
+   $ADB push settings.json /sdcard/Android/data/com.immersivefly.vr/files/settings.json
+   ```
+
+   `telemetry_port` (8765) and `head_port` (8767) can be set the same way if they ever change. A mistake in the file shows on the instruments, and the app then uses 127.0.0.1.
+4. Start the stack in LAN mode on the ground PC (above), with the Quest on the same Wi-Fi.
+5. Start the app on the Quest: it is in the app library under **Unknown sources**, or from the ground PC: `$ADB shell am start -n com.immersivefly.vr/com.unity3d.player.UnityPlayerGameActivity`.
+6. The app's log: `$ADB logcat -s Unity`. Its lines start with `[Immersive Fly]`.
+
+The first time, the Quest asks for permission to track the body. Without it, the body mirror says "no data" and everything else works.
+
+## The project
+
+| Path | What it is |
+|---|---|
+| `Assets/Scripts/Core/` | The app's logic in plain C#, with no Unity dependency: telemetry, the instruments' rules (`HudModel`, `Format`, `Smoothing`, ported from the cockpit display), the telemetry connection, head angles and packets, settings, and the stand-in camera's math. `Core.Tests/` tests it with plain .NET. |
+| `Assets/Scripts/App/` | The Unity side: reads the headset and draws. `CockpitApp` (the root), `HeadTracking`, `InstrumentPanel`, `VideoPanel`, `StandInWorld`, `ViewSwitch`, `BodyMirror`, `DesktopLook` (no headset). |
+| `Assets/Editor/` | `ProjectSetup` (every project setting, as a checklist), `CockpitSceneBuilder` (makes the scene), `BuildApk`, `MetaSetupReport`. All under the **Immersive Fly** menu. |
+| `Assets/Scenes/Cockpit.unity` | The app's one scene. `CockpitSceneBuilder` made it: change the builder and run it again (**Immersive Fly > Build Cockpit Scene**) instead of editing the scene by hand, so the two never disagree. |
+| `Assets/Tests/` | Unity tests: EditMode (the settings and the scene's wiring) and PlayMode (the scene running against a fake bridge). |
+| `Assets/Settings/`, `Assets/XR/`, `Assets/Oculus/`, `Assets/Resources/` | URP, OpenXR and Meta settings, written by `ProjectSetup`. |
+| `Assets/TextMesh Pro/` | The fonts and shaders for text, copied from Unity unchanged. |
+| `Packages/` | The packages, every version pinned (`packages-lock.json` pins their dependencies too). |
+
+Each computer gets its own `Assets/Resources/DevAgentSettings.asset` from Meta's SDK, with that computer's address and a generated token, so git ignores it.
+
+## Checks
+
+The app's logic, with plain .NET (or Docker, no install):
 
 ```bash
-cd vr_app/Core.Tests
-dotnet test
-dotnet format --verify-no-changes   # formatting; dotnet format fixes it
+cd vr_app/Core.Tests && dotnet test && dotnet format --verify-no-changes
+docker run --rm -v "$PWD":/repo -w /repo/vr_app/Core.Tests mcr.microsoft.com/dotnet/sdk:10.0 dotnet test   # from the repo root
 ```
 
-Or with no install, in Docker, from the repo root:
+The Unity tests, with Unity closed, from the repo root:
 
 ```bash
-docker run --rm -v "$PWD":/repo -w /repo/vr_app/Core.Tests mcr.microsoft.com/dotnet/sdk:10.0 dotnet test
+UNITY=/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity
+$UNITY -batchmode -projectPath vr_app -runTests -testPlatform EditMode -testResults /tmp/editmode.xml -logFile -
+$UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testResults /tmp/playmode.xml -logFile -
 ```
 
-CI runs both checks in the `VR app core (C#)` job. `packages.lock.json` pins every package, so the tests use the same versions everywhere.
+Unity exits with 0 when every test passes and 2 when one fails; the XML file lists each test. Run them without `-nographics`: the PlayMode tests draw the scene, and without a graphics device URP reports errors that a real GPU does not have.
 
-## Next: the Unity app (M8 part 2)
+A live test drives the whole loop with the real simulator and bridge: it turns the head and waits for SITL's simulated gimbal to get there in the telemetry, and for the picture to follow. Start the stack first, from the repo root:
 
-The first version for the Quest 3:
+```bash
+docker compose up -d sim bridge
+IMMERSIVE_FLY_LIVE=1 $UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testFilter LiveSitlTests -testResults /tmp/live.xml -logFile -
+docker compose down
+```
 
-- **Remote view:** the camera video on a panel, with the HUD (airspeed, altitude, horizon, battery) from the bridge's telemetry. Until the drone has a camera, a stand-in video plays.
-- **Local view:** the real cockpit through the Quest 3's cameras (passthrough), and a way to switch between the two views.
-- **Head tracking:** turning the head turns the simulator's camera gimbal, in place of fly-look.
-- **Hands and body:** tracked and shown, controlling nothing for now.
+The results list how long each turn took, from the head turning to the telemetry showing the gimbal there, including the gimbal's own travel: 0.3 to 0.4 s on the ground PC. Without `IMMERSIVE_FLY_LIVE=1` the test is skipped.
 
-It needs Unity Hub with Unity 6.3 LTS and Android Build Support (the Quest runs Android), and a Quest 3 in developer mode. Meta's XR Simulator runs the app on a Mac with Apple Silicon, without the headset.
+Meta's own check of the project for the Quest (its Project Setup Tool), as a JSON report:
+
+```bash
+$UNITY -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.MetaSetupReport.Write -reportFile /tmp/meta-report.json -quit -logFile -
+```
+
+Every Required and Recommended check passes, except "Newest Meta XR Simulator not installed" on a computer without the simulator. Two Optional ones stay off on purpose: Application SpaceWarp (it needs motion vectors the app does not draw) and GPU skinning.
+
+In the editor, Meta's tool is a page in **Edit > Project Settings > Meta XR**. Read it, but do not press **Fix All**: its optional fixes change how the app renders and builds, untested. Settings change in `ProjectSetup.cs`. If someone pressed it, run **Immersive Fly > Configure Project** to put the tested settings back; an EditMode test fails until then.
+
+CI runs the .NET tests and checks the Unity version and the package versions (`VR app core (C#)`). It does not run Unity, which needs a license on the CI machine.
+
+## Settings and versions
+
+| | |
+|---|---|
+| Unity | 6000.3.29f1 (6.3 LTS), URP 17.3.0 |
+| Meta XR Core SDK | 209.0.0, from Meta's package registry (`npm.developer.oculus.com`) |
+| XR | OpenXR 1.16.1 with Meta XR Feature, XR Management 4.6.1, XR Hands 1.7.3, Input System 1.20.1 |
+| Android | app ID `com.immersivefly.vr`, API 32 to 34, ARM64, IL2CPP, Vulkan, GameActivity |
+
+Meta deprecated its Oculus XR plugin on Unity 6 and recommends OpenXR, so the app uses OpenXR. `ProjectSetup` sets everything else, with a comment for each choice. Meta's SDK is under Meta's own license; Unity downloads it and it is not in git.
+
+## Not done yet
+
+- **The real camera video.** The stand-in shows where the camera points until the drone has a camera; how the video gets from the drone to the headset is the next design step, with the drone team.
+- **On the headset.** The app is built and tested on the ground PC (the tests above, and the APK build). The first run on a Quest 3 is the next check.
 
 ## Safety
 
 - Head tracking only moves the gimbal. It never controls flight.
 - Hands and body control nothing for now. Anything that ever flies the drone follows the same rules as the cockpit sticks: in the simulator through the bridge's `sim_only` guard, and on the real aircraft through the safety pilot's radio trainer port after a design review.
-
-## Files
-
-`.gitignore` is GitHub's Unity template, plus our test project's file and build folders.
