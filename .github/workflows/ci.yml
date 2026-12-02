@@ -34,8 +34,9 @@ jobs:
         run: |
           # The writing style bans en dashes (U+2013) and em dashes (U+2014).
           # git grep exits 0 when it finds a match, 1 when it finds none, and 2 or more on errors.
+          # TextMesh Pro's resources come with Unity unchanged; its line breaking rules list dashes.
           rc=0
-          LC_ALL=C git grep -n -I -F -e $'\xe2\x80\x93' -e $'\xe2\x80\x94' -- . ':!*.lock' ':!*package-lock.json' || rc=$?
+          LC_ALL=C git grep -n -I -F -e $'\xe2\x80\x93' -e $'\xe2\x80\x94' -- . ':!*.lock' ':!*package-lock.json' ':!vr_app/Assets/TextMesh Pro/**' || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "::error::Found em dashes or en dashes in the lines above. Use a comma, colon, period or parentheses instead."
             exit 1
@@ -334,6 +335,26 @@ jobs:
 
       - name: Tests
         run: dotnet test --no-restore
+
+      # Everyone opens the project with the same Unity, and the packages stay pinned. Opening
+      # it in another Unity version rewrites ProjectVersion.txt and can change the packages.
+      - name: Unity version and packages are pinned
+        run: |
+          expected="m_EditorVersion: 6000.3.29f1"
+          actual="$(head -n 1 ../ProjectSettings/ProjectVersion.txt | tr -d '\r')"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::vr_app/ProjectSettings/ProjectVersion.txt says '$actual', expected '$expected'."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, re, sys
+          deps = json.load(open("../Packages/manifest.json"))["dependencies"]
+          loose = {name: version for name, version in deps.items() if not re.fullmatch(r"\d+\.\d+\.\d+", version)}
+          if loose:
+              print("::error::vr_app/Packages/manifest.json has versions that are not exact: %s" % loose)
+              sys.exit(1)
+          print("Unity 6000.3.29f1 and %d packages, all pinned." % len(deps))
+          PY
 
   # Checks and builds the cockpit display. It takes under a minute, so it runs on every change.
   cockpit-display:

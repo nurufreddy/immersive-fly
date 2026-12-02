@@ -142,3 +142,16 @@ crashlytics-build.properties
 !/Core.Tests/Core.Tests.csproj
 /Core.Tests/bin/
 /Core.Tests/obj/
+
+# Immersive Fly: settings that Meta's SDK writes for each computer. DevAgentSettings holds
+# this computer's network address and a generated access token, so it never goes in git.
+/[Aa]ssets/[Rr]esources/DevAgentSettings.asset
+/[Aa]ssets/[Rr]esources/DevAgentSettings.asset.meta
+
+# Editor settings that Unity's Visual Studio Code package writes for each person.
+/.vscode/
+
+# Meta's SDK writes RuntimeActionBindings.json here before each build and deletes it after.
+# Nothing else in the app uses StreamingAssets; remove these lines if that changes.
+/[Aa]ssets/[Ss]treaming[Aa]ssets/
+/[Aa]ssets/[Ss]treaming[Aa]ssets.meta

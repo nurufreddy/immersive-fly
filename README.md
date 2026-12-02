@@ -11,11 +11,10 @@ ArduPilot (SITL now, real VTOL later)
         │  MAVLink
         ▼
 ground/bridge  (one process owns the drone link)
-   ├── WebSocket → cockpit display (browser HUD)
-   ├── UDP       → VR app on the Quest (later)
+   ├── WebSocket → cockpit display (browser HUD) and the VR app on the Quest 3
    ├── UDP       → motion chair (later, chair team)
    ├── UDP       ← cockpit joystick, throttle and pedals (ground/controls, SITL only)
-   ├── UDP       ← head angles for the camera gimbal (fly-look now, Quest later; SITL only)
+   ├── UDP       ← head angles for the camera gimbal (the Quest app or fly-look; SITL only)
    └── file      → JSONL log of every message
 ```
 
@@ -31,7 +30,7 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | `ground/controls/` | `fly-controls`: reads the cockpit joystick, throttle and pedals and sends them to the bridge, for the simulator. `fly-look`: the arrow keys as a stand-in head tracker. | M6, M7 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
 | `tools/` | Other dev tools | Later |
-| `vr_app/` | The Quest 3 app (Unity 6.3 LTS). Its core logic and tests now, the Unity project next. | M8 |
+| `vr_app/` | The Quest 3 app (Unity 6.3 LTS): the camera picture with the instruments, passthrough to the real cockpit, head tracking for the camera, and the pilot's hands and body shown | M8 |
 | `chair/` | Motion chair interface (chair team) | Later |
 | `docs/` | Design notes and research | Any time |
 
@@ -49,9 +48,9 @@ Each milestone has a GitHub issue and merges through a pull request with CI pass
 | M5: Log replay | Play a JSONL log into the same WebSocket at real speed | The display works with SITL turned off |
 | M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | A USB joystick flies the sim plane through the bridge, and unplugging a device gives control back to the radio within half a second, shown on the HUD |
 | M7: Gimbal in SITL | Head angles move a simulated camera gimbal (MAVLink Gimbal Protocol v2) through the bridge | The simulated gimbal follows head angles sent to the bridge and centers when they stop, and the HUD shows where the camera points |
-| M8: VR app (Quest 3) | The first Unity app: a remote view (camera video with the HUD), a local view (the real cockpit through passthrough), and head tracking that turns the camera. Part 1 is its core logic and LAN mode. | In the Quest 3, the HUD shows live telemetry, turning the head turns the camera in the simulator, and the two views switch |
+| M8: VR app (Quest 3) | The first Unity app: a remote view (camera video with the HUD), a local view (the real cockpit through passthrough), and head tracking that turns the camera. Part 1: its core logic and LAN mode. Part 2: the Unity app, with a stand-in camera picture until the drone has a camera, and the hands and body shown. | In the Quest 3, the HUD shows live telemetry, turning the head turns the camera in the simulator, and the two views switch |
 
-Later, not scheduled yet: hand and body tracking in the headset, the live video stream from the drone's camera, one protocol document for the VR app, drone and chair, head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
+Later, not scheduled yet: the live video stream from the drone's camera, hands or body controlling anything, one protocol document for the VR app, drone and chair, head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
 
 ## Safety rules
 

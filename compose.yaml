@@ -30,12 +30,12 @@ services:
       FLY_MAVLINK_URL: tcp:sim:5762
       FLY_SOURCE: sitl
     ports:
-      - "127.0.0.1:8765:8765" # WebSocket telemetry for the cockpit display
+      - "127.0.0.1:8765:8765" # WebSocket telemetry for the cockpit display and the VR app
       # Cockpit controls from fly-controls (ground/controls), which runs on this computer
       # because it reads the USB joystick. The bridge passes them to SITL only.
       - "127.0.0.1:8766:8766/udp"
-      # Head angles from the head tracker (fly-look now, the Quest app later). The bridge
-      # points the simulator's camera gimbal there.
+      # Head angles from the head tracker (the Quest app, or fly-look). The bridge points
+      # the simulator's camera gimbal there.
       - "127.0.0.1:8767:8767/udp"
     volumes:
       - bridge-logs:/data/logs

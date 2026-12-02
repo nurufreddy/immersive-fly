@@ -156,7 +156,16 @@ namespace ImmersiveFly.Vr.Core
         /// <returns>false with a reason in `error` when it is not a usable frame.</returns>
         public static bool TryParse(string text, out TelemetryFrame frame, out string error)
         {
+            return TryParse(text, out frame, out error, out _);
+        }
+
+        /// <summary>Like TryParse(text, frame, error). When the message is a telemetry frame
+        /// of another version, `otherVersion` says which one, so the HUD can ask for an
+        /// update instead of only saying the frames are not usable.</summary>
+        public static bool TryParse(string text, out TelemetryFrame frame, out string error, out double? otherVersion)
+        {
             frame = null;
+            otherVersion = null;
             JToken data;
             try
             {
@@ -173,7 +182,18 @@ namespace ImmersiveFly.Vr.Core
                 error = "not JSON";
                 return false;
             }
-            return TryRead(data, out frame, out error);
+            if (TryRead(data, out frame, out error))
+            {
+                return true;
+            }
+            if (data is JObject root
+                && IsText(root["type"], "telemetry")
+                && TryNumber(root["version"], out var version)
+                && version != FrameVersion)
+            {
+                otherVersion = version;
+            }
+            return false;
         }
 
         /// <summary>Check decoded JSON and return it as a frame.</summary>

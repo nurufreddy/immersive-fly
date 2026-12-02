@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="1" failed="1" inconclusive="0" skipped="1" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.4102387">
+  <test-suite type="TestSuite" id="1013" name="Immersive Fly" fullname="Immersive Fly" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.410239" total="3" passed="1" failed="1" inconclusive="0" skipped="1" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <failure>
+      <message><![CDATA[One or more child tests had errors]]></message>
+    </failure>
+    <test-suite type="Assembly" id="1006" name="ImmersiveFly.Vr.PlayModeTests.dll" fullname="/Users/nurufreddy/Documents/KSU/Projects/immersive-fly/vr_app/Library/ScriptAssemblies/ImmersiveFly.Vr.PlayModeTests.dll" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.406208" total="3" passed="1" failed="1" inconclusive="0" skipped="1" asserts="0">
+      <properties>
+        <property name="_PID" value="24409" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <failure>
+        <message><![CDATA[One or more child tests had errors]]></message>
+      </failure>
+      <test-suite type="TestSuite" id="1007" name="ImmersiveFly" fullname="ImmersiveFly" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.405913" total="3" passed="1" failed="1" inconclusive="0" skipped="1" asserts="0">
+        <properties />
+        <failure>
+          <message><![CDATA[One or more child tests had errors]]></message>
+        </failure>
+        <test-suite type="TestSuite" id="1008" name="Vr" fullname="ImmersiveFly.Vr" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.405722" total="3" passed="1" failed="1" inconclusive="0" skipped="1" asserts="0">
+          <properties />
+          <failure>
+            <message><![CDATA[One or more child tests had errors]]></message>
+          </failure>
+          <test-suite type="TestSuite" id="1009" name="PlayModeTests" fullname="ImmersiveFly.Vr.PlayModeTests" runstate="Runnable" testcasecount="3" result="Failed" site="Child" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.405416" total="3" passed="1" failed="1" inconclusive="0" skipped="1" asserts="0">
+            <properties />
+            <failure>
+              <message><![CDATA[One or more child tests had errors]]></message>
+            </failure>
+            <test-suite type="TestFixture" id="1001" name="CockpitPlayTests" fullname="ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests" classname="ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests" runstate="Runnable" testcasecount="2" result="Failed" site="Child" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:56Z" duration="4.395323" total="2" passed="1" failed="1" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <failure>
+                <message><![CDATA[One or more child tests had errors]]></message>
+              </failure>
+              <test-case id="1003" name="HeadPacketsGoOutFiftyTimesASecond" fullname="ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests.HeadPacketsGoOutFiftyTimesASecond" methodname="HeadPacketsGoOutFiftyTimesASecond" classname="ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests" runstate="Runnable" seed="871950611" result="Failed" start-time="2026-12-02 05:14:52Z" end-time="2026-12-02 05:14:54Z" duration="2.500405" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <failure>
+                  <message><![CDATA[  no bursts: 50 packets, longest frame 3.7 ms, gaps 18.9 to 21.3 ms
+  Expected: greater than or equal to 19.0d
+  But was:  18.855291000001273d
+]]></message>
+                  <stack-trace><![CDATA[at ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests+<HeadPacketsGoOutFiftyTimesASecond>d__6.MoveNext () [0x00375] in /Users/nurufreddy/Documents/KSU/Projects/immersive-fly/vr_app/Assets/Tests/PlayMode/CockpitPlayTests.cs:230
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__7.MoveNext () [0x0003a] in ./Library/PackageCache/com.unity.test-framework@bd7f943e9647/UnityEngine.TestRunner/NUnitExtensions/Attributes/TestEnumerator.cs:44
+]]></stack-trace>
+                </failure>
+                <output><![CDATA[
+IgnoreFailingMessages:true
+[Immersive Fly] The bridge is at ws://127.0.0.1:50227, head packets go to port 63358.
+[OVRBody] Failed to start body tracking with joint set UpperBody.
+Found IOVRSkeletonDataProvider reference in Body due to unassigned field.
+Found IOVRSkeletonDataProvider reference in RightHand due to unassigned field.
+Found IOVRSkeletonDataProvider reference in LeftHand due to unassigned field.
+[Immersive Fly] Remote view: the camera picture.
+[Immersive Fly] CONNECTING: Connected to ws://127.0.0.1:50227
+Unable to process a controller whose SampleRateHz is 0 now.
+Unable to process a controller whose SampleRateHz is 0 now.
+[Immersive Fly] NO DATA: The bridge at ws://127.0.0.1:50227 has sent nothing for 1.5 s.
+]]></output>
+              </test-case>
+              <test-case id="1002" name="TheCockpitShowsTelemetryAndSendsWhereTheHeadPoints" fullname="ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests.TheCockpitShowsTelemetryAndSendsWhereTheHeadPoints" methodname="TheCockpitShowsTelemetryAndSendsWhereTheHeadPoints" classname="ImmersiveFly.Vr.PlayModeTests.CockpitPlayTests" runstate="Runnable" seed="112808114" result="Passed" start-time="2026-12-02 05:14:54Z" end-time="2026-12-02 05:14:56Z" duration="1.873688" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[[Immersive Fly] BRIDGE OFFLINE: Can't reach the bridge at ws://127.0.0.1:50227. Is it running? Retrying every second.
+[Immersive Fly] Telemetry connection: The remote party closed the WebSocket connection without completing the close handshake.
+
+IgnoreFailingMessages:true
+[OVRManager] OnDestroy
+[Immersive Fly] The bridge is at ws://127.0.0.1:50229, head packets go to port 59171.
+[OVRBody] Failed to start body tracking with joint set UpperBody.
+Found IOVRSkeletonDataProvider reference in Body due to unassigned field.
+Found IOVRSkeletonDataProvider reference in RightHand due to unassigned field.
+Found IOVRSkeletonDataProvider reference in LeftHand due to unassigned field.
+[Immersive Fly] Remote view: the camera picture.
+[Immersive Fly] CONNECTING: Connected to ws://127.0.0.1:50229
+[Immersive Fly] Telemetry is live.
+]]></output>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1004" name="LiveSitlTests" fullname="ImmersiveFly.Vr.PlayModeTests.LiveSitlTests" classname="ImmersiveFly.Vr.PlayModeTests.LiveSitlTests" runstate="Runnable" testcasecount="1" result="Skipped" label="Ignored" start-time="2026-12-02 05:14:56Z" end-time="2026-12-02 05:14:56Z" duration="0.008949" total="1" passed="0" failed="0" inconclusive="0" skipped="1" asserts="0">
+              <properties />
+              <reason>
+                <message><![CDATA[One or more child tests were ignored]]></message>
+              </reason>
+              <output><![CDATA[[Immersive Fly] BRIDGE OFFLINE: Lost the connection to the bridge at ws://127.0.0.1:50229. Retrying every second.
+[Immersive Fly] Telemetry connection: The remote party closed the WebSocket connection without completing the close handshake.
+]]></output>
+              <test-case id="1005" name="TurningTheHeadTurnsTheSimulatedGimbal" fullname="ImmersiveFly.Vr.PlayModeTests.LiveSitlTests.TurningTheHeadTurnsTheSimulatedGimbal" methodname="TurningTheHeadTurnsTheSimulatedGimbal" classname="ImmersiveFly.Vr.PlayModeTests.LiveSitlTests" runstate="Runnable" seed="126272400" result="Skipped" label="Ignored" start-time="2026-12-02 05:14:56Z" end-time="2026-12-02 05:14:56Z" duration="0.006187" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <reason>
+                  <message><![CDATA[Start the stack (docker compose up) and set IMMERSIVE_FLY_LIVE=1 to run this test.]]></message>
+                </reason>
+                <output><![CDATA[Saving results to: /Users/nurufreddy/Library/Application Support/Immersive Fly/Immersive Fly/TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

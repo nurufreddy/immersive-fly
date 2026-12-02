@@ -177,6 +177,32 @@ namespace ImmersiveFly.Vr.Core.Tests
         }
 
         [Test]
+        public void AnotherVersionIsReportedSoTheHudCanAskForAnUpdate()
+        {
+            var newer = Frame();
+            newer["version"] = 2;
+            Assert.That(TelemetryReader.TryParse(Text(newer), out _, out _, out var other), Is.False);
+            Assert.That(other, Is.EqualTo(2));
+
+            Assert.That(TelemetryReader.TryParse(Text(Frame()), out _, out _, out other), Is.True);
+            Assert.That(other, Is.Null);
+
+            var status = Frame();
+            status["type"] = "status";
+            status["version"] = 2;
+            TelemetryReader.TryParse(Text(status), out _, out _, out other);
+            Assert.That(other, Is.Null, "only telemetry frames have a frame version");
+
+            var word = Frame();
+            word["version"] = "2";
+            TelemetryReader.TryParse(Text(word), out _, out _, out other);
+            Assert.That(other, Is.Null, "a version that is not a number");
+
+            TelemetryReader.TryParse("not json", out _, out _, out other);
+            Assert.That(other, Is.Null);
+        }
+
+        [Test]
         public void SomeThingsAreAcceptedOnPurposeThoughTheSchemaDoesNot()
         {
             var cases = new Action<JObject>[]

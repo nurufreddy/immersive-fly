@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="14" result="Passed" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.3755998">
+  <test-suite type="TestSuite" id="1000" name="Immersive Fly" fullname="Immersive Fly" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.375600" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1018" name="ImmersiveFly.Vr.EditModeTests.dll" fullname="/Users/nurufreddy/Documents/KSU/Projects/immersive-fly/vr_app/Library/ScriptAssemblies/ImmersiveFly.Vr.EditModeTests.dll" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.372310" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="24328" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1019" name="ImmersiveFly" fullname="ImmersiveFly" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.372060" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1020" name="Vr" fullname="ImmersiveFly.Vr" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.371805" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1021" name="EditModeTests" fullname="ImmersiveFly.Vr.EditModeTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.371512" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1001" name="CockpitSceneTests" fullname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" classname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.331462" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1005" name="BothHandsAreTrackedEachOnItsOwnSide" fullname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests.BothHandsAreTrackedEachOnItsOwnSide" methodname="BothHandsAreTrackedEachOnItsOwnSide" classname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" runstate="Runnable" seed="823183309" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.009132" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1003" name="EveryScriptIsConnected" fullname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests.EveryScriptIsConnected" methodname="EveryScriptIsConnected" classname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" runstate="Runnable" seed="1091771033" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.002272" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1006" name="TheBodyIsDrawnWithAUrpMaterial" fullname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests.TheBodyIsDrawnWithAUrpMaterial" methodname="TheBodyIsDrawnWithAUrpMaterial" classname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" runstate="Runnable" seed="1370647486" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000425" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1004" name="TheHeadsetIsSetUpForASeatedPilotWithPassthrough" fullname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests.TheHeadsetIsSetUpForASeatedPilotWithPassthrough" methodname="TheHeadsetIsSetUpForASeatedPilotWithPassthrough" classname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" runstate="Runnable" seed="1136719913" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000785" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1002" name="TheSceneIsTheOnlySceneInTheBuild" fullname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests.TheSceneIsTheOnlySceneInTheBuild" methodname="TheSceneIsTheOnlySceneInTheBuild" classname="ImmersiveFly.Vr.EditModeTests.CockpitSceneTests" runstate="Runnable" seed="994134797" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000626" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1007" name="ProjectSettingsTests" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.039368" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1010" name="BothInputSystemsAreOn" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.BothInputSystemsAreOn" methodname="BothInputSystemsAreOn" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="331894616" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000688" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1014" name="MetasProjectConfigHasHandsBodyAndPassthrough" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.MetasProjectConfigHasHandsBodyAndPassthrough" methodname="MetasProjectConfigHasHandsBodyAndPassthrough" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="617511890" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000223" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1013" name="OpenXrRunsTheHeadsetWithMetasFeature" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.OpenXrRunsTheHeadsetWithMetasFeature" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.025005" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1011" name="OpenXrRunsTheHeadsetWithMetasFeature(Android)" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.OpenXrRunsTheHeadsetWithMetasFeature(Android)" methodname="OpenXrRunsTheHeadsetWithMetasFeature" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="1235802319" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000575" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1012" name="OpenXrRunsTheHeadsetWithMetasFeature(Standalone)" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.OpenXrRunsTheHeadsetWithMetasFeature(Standalone)" methodname="OpenXrRunsTheHeadsetWithMetasFeature" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="1814567399" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000047" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-case id="1017" name="TextMeshProHasItsFontsAndShaders" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.TextMeshProHasItsFontsAndShaders" methodname="TextMeshProHasItsFontsAndShaders" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="1194989211" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.003500" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1008" name="TheAndroidBuildIsForTheQuest" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.TheAndroidBuildIsForTheQuest" methodname="TheAndroidBuildIsForTheQuest" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="823365140" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.001606" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1009" name="TheAppMayUseTheNetwork" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.TheAppMayUseTheNetwork" methodname="TheAppMayUseTheNetwork" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="1476763503" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000395" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1015" name="TheRenderPipelineIsUrpTunedForTheQuest" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.TheRenderPipelineIsUrpTunedForTheQuest" methodname="TheRenderPipelineIsUrpTunedForTheQuest" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="1346727164" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000201" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+              </test-case>
+              <test-case id="1016" name="TheStandInWorldHasItsOwnLayer" fullname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests.TheStandInWorldHasItsOwnLayer" methodname="TheStandInWorldHasItsOwnLayer" classname="ImmersiveFly.Vr.EditModeTests.ProjectSettingsTests" runstate="Runnable" seed="1409245773" result="Passed" start-time="2026-12-02 05:14:32Z" end-time="2026-12-02 05:14:32Z" duration="0.000170" asserts="0">
+                <properties>
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Saving results to: /Users/nurufreddy/Library/Application Support/Immersive Fly/Immersive Fly/TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>
