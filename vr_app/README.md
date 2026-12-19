@@ -37,20 +37,20 @@ The cockpit sticks port (8766) stays private to the ground PC. Anyone on the sam
 
 ## What you need
 
-- **Unity Hub** with **Unity 6000.3.29f1** (6.3 LTS) and Android Build Support. Hub 4 comes with a command-line tool that installs exactly that:
+- **Unity Hub** with **Unity 6000.3.31f1** (6.3 LTS) and Android Build Support. Hub 4 comes with a command-line tool that installs exactly that:
 
   ```bash
   brew install --cask unity-hub
-  ~/.unity/bin/unity install 6000.3.29f1 --changeset 96d2fe17529c --module android --child-modules
+  ~/.unity/bin/unity install 6000.3.31f1 --changeset 52445af23368 --module android --child-modules
   ```
 
-  Sign in to Unity Hub first (a free Unity account, Personal license). The download is about 9 GB with the Android modules (OpenJDK, Android SDK and NDK). Without the command line (on Windows, for example): in Unity Hub, **Installs > Install Editor**, choose **6000.3.29f1**, and tick **Android Build Support** with OpenJDK and the Android SDK and NDK. Every computer must use exactly this version: opening the project in another one rewrites its files, and CI checks the version.
+  Sign in to Unity Hub first (a free Unity account, Personal license). The download is about 9 GB with the Android modules (OpenJDK, Android SDK and NDK). Without the command line (on Windows, for example): in Unity Hub, **Installs > Install Editor**, choose **6000.3.31f1**, and tick **Android Build Support** with OpenJDK and the Android SDK and NDK. Every computer must use exactly this version: opening the project in another one rewrites its files, and CI checks the version.
 - For the headset: a **Quest 3 in developer mode** and a USB-C cable. Developer mode is turned on in the Meta Horizon phone app, after joining a developer team and verifying your account; Meta's [Device Setup](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/) page has the steps.
 - Optional: the [Meta XR Simulator](https://developers.meta.com/horizon/downloads/package/meta-xr-simulator-mac-arm) (a Mac app) to try the app in a simulated headset without a Quest.
 
 ## Open the project
 
-In Unity Hub: **Projects > Add > Add project from disk**, choose `vr_app`, and open it with 6000.3.29f1. The first time, Unity downloads Meta's SDK (about 180 MB) and imports everything, which takes several minutes. Then open `Assets/Scenes/Cockpit.unity`.
+In Unity Hub: **Projects > Add > Add project from disk**, choose `vr_app`, and open it with 6000.3.31f1. The first time, Unity downloads Meta's SDK (about 180 MB) and imports everything, which takes several minutes. Then open `Assets/Scenes/Cockpit.unity`.
 
 ## Try it on the ground PC, without a headset
 
@@ -65,14 +65,14 @@ The instruments show the simulator, and the stand-in picture follows the gimbal 
 1. Build the APK: in Unity, **Immersive Fly > Build APK**, or from the repo root:
 
    ```bash
-   /Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.BuildApk.Build -quit -logFile -
+   /Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.BuildApk.Build -quit -logFile -
    ```
 
    It writes `vr_app/Builds/ImmersiveFly.apk` (not in git), about 56 MB. The first build compiles every shader and all the C++ that IL2CPP makes from the C#: 23 minutes on an M3 Mac with 8 GB. Later builds reuse that work: about 2 minutes.
 2. Connect the Quest with USB-C and allow USB debugging in the headset when it asks. `adb` comes with Unity's Android tools:
 
    ```bash
-   ADB=/Applications/Unity/Hub/Editor/6000.3.29f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb
+   ADB=/Applications/Unity/Hub/Editor/6000.3.31f1/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb
    $ADB devices                                  # the Quest should be listed as "device"
    $ADB install -r vr_app/Builds/ImmersiveFly.apk
    ```
@@ -118,12 +118,14 @@ docker run --rm -v "$PWD":/repo -w /repo/vr_app/Core.Tests mcr.microsoft.com/dot
 The Unity tests, with Unity closed, from the repo root:
 
 ```bash
-UNITY=/Applications/Unity/Hub/Editor/6000.3.29f1/Unity.app/Contents/MacOS/Unity
+UNITY=/Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/MacOS/Unity
 $UNITY -batchmode -projectPath vr_app -runTests -testPlatform EditMode -testResults /tmp/editmode.xml -logFile -
 $UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testResults /tmp/playmode.xml -logFile -
 ```
 
 Unity exits with 0 when every test passes and 2 when one fails; the XML file lists each test. Run them without `-nographics`: the PlayMode tests draw the scene, and without a graphics device URP reports errors that a real GPU does not have.
+
+With the Meta XR Simulator installed, the PlayMode tests start it in the background, and it keeps running after Unity quits, using about a quarter of a CPU core. Quit it when you are done: `pkill -f MetaXRSimulator.app`.
 
 A live test drives the whole loop with the real simulator and bridge: it turns the head and waits for SITL's simulated gimbal to get there in the telemetry, and for the picture to follow. Start the stack first, from the repo root:
 
@@ -151,9 +153,9 @@ CI runs the .NET tests and checks the Unity version and the package versions (`V
 
 | | |
 |---|---|
-| Unity | 6000.3.29f1 (6.3 LTS), URP 17.3.0 |
-| Meta XR Core SDK | 209.0.0, from Meta's package registry (`npm.developer.oculus.com`) |
-| XR | OpenXR 1.16.1 with Meta XR Feature, XR Management 4.6.1, XR Hands 1.7.3, Input System 1.20.1 |
+| Unity | 6000.3.31f1 (6.3 LTS), URP 17.3.0 |
+| Meta XR Core SDK | 210.0.0, from Meta's package registry (`npm.developer.oculus.com`) |
+| XR | OpenXR 1.19.0 with Meta XR Feature, XR Management 4.7.0, XR Hands 1.10.0, Input System 1.20.2 |
 | Android | app ID `com.immersivefly.vr`, API 32 to 34, ARM64, IL2CPP, Vulkan, GameActivity |
 
 Meta deprecated its Oculus XR plugin on Unity 6 and recommends OpenXR, so the app uses OpenXR. `ProjectSetup` sets everything else, with a comment for each choice. Meta's SDK is under Meta's own license; Unity downloads it and it is not in git.

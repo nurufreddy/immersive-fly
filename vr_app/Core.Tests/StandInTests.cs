@@ -125,7 +125,7 @@ namespace ImmersiveFly.Vr.Core.Tests
             position.Within(20, out var east, out var north);
             Assert.That(east, Is.EqualTo(17.5).Within(1e-9));
             Assert.That(north, Is.EqualTo(17.5).Within(1e-9));
-            Check.Throws<ArgumentOutOfRangeException>(() => position.Within(0, out _, out _));
+            Assert.Throws<ArgumentOutOfRangeException>(() => position.Within(0, out _, out _));
         }
     }
 }

@@ -186,7 +186,7 @@ namespace ImmersiveFly.Vr.Core.Tests
         [Test]
         public void RefusesAnAddressThatIsNotAWebSocket()
         {
-            Check.Throws<ArgumentException>(() => new TelemetryClient(new Uri("http://127.0.0.1:8765")));
+            Assert.Throws<ArgumentException>(() => new TelemetryClient(new Uri("http://127.0.0.1:8765")));
         }
     }
 }

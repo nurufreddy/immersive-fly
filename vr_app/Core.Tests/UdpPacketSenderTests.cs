@@ -55,7 +55,7 @@ namespace ImmersiveFly.Vr.Core.Tests
         [TestCase(65536)]
         public void RefusesAPortOutOfRange(int port)
         {
-            Check.Throws<ArgumentOutOfRangeException>(() => new UdpPacketSender("127.0.0.1", port));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new UdpPacketSender("127.0.0.1", port));
         }
     }
 }
