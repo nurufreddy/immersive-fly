@@ -27,6 +27,8 @@ namespace ImmersiveFly.Vr.EditModeTests
         public void TheAndroidBuildIsForTheQuest()
         {
             Assert.That(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android), Is.EqualTo(ProjectSetup.ApplicationId));
+            Assert.That(PlayerSettings.bundleVersion, Is.EqualTo(ProjectSetup.Version));
+            Assert.That(PlayerSettings.Android.bundleVersionCode, Is.EqualTo(ProjectSetup.VersionCode));
             Assert.That(PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android), Is.EqualTo(ScriptingImplementation.IL2CPP));
             Assert.That(PlayerSettings.Android.targetArchitectures, Is.EqualTo(AndroidArchitecture.ARM64));
             Assert.That((int)PlayerSettings.Android.minSdkVersion, Is.GreaterThanOrEqualTo(32));
@@ -66,6 +68,7 @@ namespace ImmersiveFly.Vr.EditModeTests
             var openXr = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
             Assert.That(openXr.GetFeature<MetaXRFeature>().enabled, Is.True);
             Assert.That(openXr.GetFeature<OculusTouchControllerProfile>().enabled, Is.True);
+            Assert.That(openXr.GetFeature<OculusTouchControllerProximityProfile>().enabled, Is.True);
             if (group == BuildTargetGroup.Android)
             {
                 Assert.That(openXr.GetFeature<MetaQuestFeature>().enabled, Is.True);

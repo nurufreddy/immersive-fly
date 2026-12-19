@@ -30,7 +30,10 @@ namespace ImmersiveFly.Vr.Editor
     {
         public const string ApplicationId = "com.immersivefly.vr";
         public const string ProductName = "Immersive Fly";
-        public const string Version = "0.8.0";
+        // Raise both for every APK that leaves this computer, so people can tell builds apart
+        // and a headset installs the newer one over the older one.
+        public const string Version = "0.8.1";
+        public const int VersionCode = 2;
 
         /// <summary>The layer of the stand-in camera's world, which the headset does not draw.</summary>
         public const int StandInLayer = 8;
@@ -80,7 +83,7 @@ namespace ImmersiveFly.Vr.Editor
             PlayerSettings.productName = ProductName;
             PlayerSettings.bundleVersion = Version;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, ApplicationId);
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.bundleVersionCode = VersionCode;
 
             // Quest: Android 12L (API 32) or newer, 64-bit ARM, which needs IL2CPP.
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
@@ -200,13 +203,13 @@ namespace ImmersiveFly.Vr.Editor
         /// Standalone is the editor on the ground PC, for the Meta XR Simulator.</summary>
         private static void Xr(BuildTargetGroup group)
         {
-            EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.k_SettingsKey, out XRGeneralSettingsPerBuildTarget perTarget);
+            EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.settingsKey, out XRGeneralSettingsPerBuildTarget perTarget);
             if (perTarget == null)
             {
                 Directory.CreateDirectory("Assets/XR");
                 perTarget = ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();
                 AssetDatabase.CreateAsset(perTarget, "Assets/XR/XRGeneralSettingsPerBuildTarget.asset");
-                EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey, perTarget, true);
+                EditorBuildSettings.AddConfigObject(XRGeneralSettings.settingsKey, perTarget, true);
             }
             if (!perTarget.HasSettingsForBuildTarget(group))
             {
@@ -237,6 +240,9 @@ namespace ImmersiveFly.Vr.Editor
             // this again always gives the tested setup.
             Set<MetaXRFeature>(openXr, true);
             Set<OculusTouchControllerProfile>(openXr, true);
+            // Touch and near touch on the controllers' trigger and thumbstick. Meta's Project
+            // Setup Tool recommends it with the Touch profile; it needs OpenXR 1.17 or newer.
+            Set<OculusTouchControllerProximityProfile>(openXr, true);
             // Fixed foveation: Meta's default in its "Meta XR" feature group.
             Set<MetaXRFoveationFeature>(openXr, true);
             // The Quest 3 has no eye tracking.
@@ -298,10 +304,8 @@ namespace ImmersiveFly.Vr.Editor
             config.handTrackingSupport = OVRProjectConfig.HandTrackingSupport.ControllersAndHands;
             config.bodyTrackingSupport = OVRProjectConfig.FeatureSupport.Supported;
             config.insightPassthroughSupport = OVRProjectConfig.FeatureSupport.Supported;
-            config.insightPassthroughEnabled = true;
             // The Quest's loading screen shows the room, as Meta requires for passthrough apps.
             config.systemLoadingScreenBackground = OVRProjectConfig.SystemLoadingScreenBackground.ContextualPassthrough;
-            config.focusAware = true;
             OVRProjectConfig.CommitProjectConfig(config);
         }
 

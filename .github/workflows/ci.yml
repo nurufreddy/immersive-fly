@@ -139,7 +139,7 @@ jobs:
           cache-from: type=gha,scope=cockpit-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=cockpit-${{ matrix.arch }},ignore-error=true
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
 
@@ -257,7 +257,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: ground/bridge/uv.lock
@@ -290,7 +290,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: ground/controls/uv.lock
@@ -340,7 +340,7 @@ jobs:
       # it in another Unity version rewrites ProjectVersion.txt and can change the packages.
       - name: Unity version and packages are pinned
         run: |
-          expected="m_EditorVersion: 6000.3.29f1"
+          expected="m_EditorVersion: 6000.3.31f1"
           actual="$(head -n 1 ../ProjectSettings/ProjectVersion.txt | tr -d '\r')"
           if [ "$actual" != "$expected" ]; then
             echo "::error::vr_app/ProjectSettings/ProjectVersion.txt says '$actual', expected '$expected'."
@@ -353,7 +353,7 @@ jobs:
           if loose:
               print("::error::vr_app/Packages/manifest.json has versions that are not exact: %s" % loose)
               sys.exit(1)
-          print("Unity 6000.3.29f1 and %d packages, all pinned." % len(deps))
+          print("Unity 6000.3.31f1 and %d packages, all pinned." % len(deps))
           PY
 
   # Checks and builds the cockpit display. It takes under a minute, so it runs on every change.

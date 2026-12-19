@@ -143,7 +143,7 @@ namespace ImmersiveFly.Vr.Core.Tests
         [Test]
         public void RefusesASmoothingTimeOfZero()
         {
-            Check.Throws<ArgumentOutOfRangeException>(() => new Smoother(0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new Smoother(0));
         }
     }
 }

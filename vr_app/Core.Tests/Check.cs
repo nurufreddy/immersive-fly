@@ -10,14 +10,6 @@ namespace ImmersiveFly.Vr.Core.Tests
 {
     internal static class Check
     {
-        /// <summary>NUnit 4 has Assert.Throws for TestDelegate (obsolete) and for Action; C# 9
-        /// cannot choose between them for a lambda, so this takes only an Action.</summary>
-        public static T Throws<T>(Action code)
-            where T : Exception
-        {
-            return Assert.Throws<T>(code);
-        }
-
         /// <summary>Ask done every 10 ms until it says yes, or fail after the timeout.</summary>
         public static void Eventually(Func<bool> done, string what, double timeoutS = 5)
         {

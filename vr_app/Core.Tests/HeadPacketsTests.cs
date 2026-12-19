@@ -9,14 +9,6 @@ namespace ImmersiveFly.Vr.Core.Tests
 {
     public class HeadPacketsTests
     {
-        // NUnit 4 has Assert.Throws for TestDelegate (obsolete) and for Action; C# 9 cannot
-        // choose between them for a lambda, so this takes only an Action.
-        private static void Throws<T>(Action code)
-            where T : Exception
-        {
-            Assert.Throws<T>(code);
-        }
-
         [Test]
         public void AnActivePacketSaysWhereThePilotLooks()
         {
@@ -77,10 +69,10 @@ namespace ImmersiveFly.Vr.Core.Tests
             var writer = new HeadPacketWriter();
             Assert.That(Schemas.HeadAccepts(writer.Active(new HeadAngles(Math.PI, Math.PI / 2))), Is.True);
             Assert.That(Schemas.HeadAccepts(writer.Active(new HeadAngles(-Math.PI, -Math.PI / 2))), Is.True);
-            Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(3.2, 0)));
-            Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(0, -1.6)));
-            Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(double.NaN, 0)));
-            Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(0, double.PositiveInfinity)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(3.2, 0)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(0, -1.6)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(double.NaN, 0)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Active(new HeadAngles(0, double.PositiveInfinity)));
         }
 
         [Test]
@@ -104,7 +96,7 @@ namespace ImmersiveFly.Vr.Core.Tests
         [Test]
         public void ASessionLongerThanTheSchemaAllowsIsRefused()
         {
-            Throws<ArgumentException>(() => new HeadPacketWriter(new string('s', 65)));
+            Assert.Throws<ArgumentException>(() => new HeadPacketWriter(new string('s', 65)));
         }
     }
 }
