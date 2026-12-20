@@ -7,6 +7,7 @@ JSON Schemas for every message passed between modules. Code and tests check thei
 | `telemetry.schema.json` | Telemetry frame | `ground/bridge` (fly-bridge live, or fly-replay from a log), over WebSocket, 20 per second | the cockpit display (`ground/cockpit_display`), later the VR app and the chair |
 | `controls.schema.json` | Controls packet | `ground/controls` (fly-controls, the cockpit joystick, throttle and pedals), over UDP, 50 per second | `ground/bridge`, which passes the sticks to SITL only |
 | `head.schema.json` | Head packet | the head tracker: `ground/controls` (fly-look, the arrow keys) now, the Quest app later, over UDP, 50 per second | `ground/bridge`, which points the camera gimbal there, in SITL only |
+| `video.schema.json` | Video frame header | `ground/video` (fly-video), with each camera picture over HTTP, up to 30 per second | the VR app, which places the picture where the camera pointed |
 
 ## Telemetry frame (version 1)
 
@@ -146,6 +147,34 @@ Rules:
 - **Silence centers the camera too.** With no packet for 0.5 s the bridge centers the camera. The gimbal itself would stay where it last pointed.
 - Head angles only move the gimbal. They never control flight. The bridge passes them only to a confirmed simulator, and on the real vehicle it does not listen on this port at all.
 - The real gimbal has limits. The simulated one turns -45 to 45 degrees up and down, and all the way round, and ArduPilot keeps the angles inside them.
+
+## Video frame header (version 1)
+
+fly-video (`ground/video`) serves the camera pictures on HTTP port 8768. `GET /frame.jpg` answers with one JPEG, and this header as compact JSON in the HTTP header `X-Fly-Frame`. A real header from the simulated camera, with the plane on the pad facing 355.7 degrees and the camera centered:
+
+```json
+{
+  "type": "video_frame",
+  "version": 1,
+  "session": "3f784d863134daf0",
+  "sequence": 183,
+  "time_unix_s": 1797727592.714,
+  "source": "sim",
+  "width": 960,
+  "height": 540,
+  "fov_h_rad": 1.11701,
+  "camera": {"yaw_rad": 6.20856, "pitch_rad": 0.0, "roll_rad": 0.0},
+  "telemetry_time_unix_s": 1797727592.661
+}
+```
+
+Rules:
+
+- **`camera`** is where the camera pointed when the picture was taken, so the headset can place the picture there ([docs/video.md](../docs/video.md), display anchoring). `yaw_rad` is the compass direction, clockwise from north, 0 up to 2 pi: the plane's yaw plus the gimbal's. `pitch_rad` is up or down from the horizon, positive up. `roll_rad` tilts the picture, positive right side down: 0 with a gimbal, which holds the camera level; without a gimbal the camera looks out of the nose and rolls with the plane. `camera` is `null` when the direction is not known: the test pattern, or the simulated camera without fresh telemetry (the picture then says why).
+- **`fov_h_rad`** is how wide the picture is, in radians (64 degrees for the simulated camera, the width of the headset's panel). The height follows from `width` and `height`.
+- **`session`** is new each time fly-video starts, and **`sequence`** counts up from 1 within it. A client asks for the next picture after the last one it has: `GET /frame.jpg?after=183&session=3f784d863134daf0&wait=2`. fly-video answers as soon as there is a newer picture, or with `204 No Content` (and the session in `X-Fly-Session`) when none comes within `wait` seconds. When the session does not match, fly-video restarted, and it answers with its newest picture.
+- **`source`** is `sim` (the simulated camera, drawn from the bridge's telemetry, because SITL has no camera) or `test` (a test pattern). The real camera will be another source.
+- **Times** are wall clock seconds since 1970 UTC. `telemetry_time_unix_s` is the time of the telemetry frame the direction comes from, so the gap to `time_unix_s` shows how old the direction was. It is `null` when `camera` is.
 
 ## Changing a schema
 

@@ -12,6 +12,7 @@ ArduPilot (SITL now, real VTOL later)
         ▼
 ground/bridge  (one process owns the drone link)
    ├── WebSocket → cockpit display (browser HUD) and the VR app on the Quest 3
+   ├── WebSocket → ground/video, which serves the camera picture to the VR app over HTTP
    ├── UDP       → motion chair (later, chair team)
    ├── UDP       ← cockpit joystick, throttle and pedals (ground/controls, SITL only)
    ├── UDP       ← head angles for the camera gimbal (the Quest app or fly-look; SITL only)
@@ -28,6 +29,7 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | `ground/bridge/` | Python service that owns the MAVLink link and sends telemetry to the other modules. `fly-replay` plays its logs back. | M2, M3, M5 |
 | `ground/cockpit_display/` | Browser HUD (TypeScript, Vite, canvas) | M4 |
 | `ground/controls/` | `fly-controls`: reads the cockpit joystick, throttle and pedals and sends them to the bridge, for the simulator. `fly-look`: the arrow keys as a stand-in head tracker. | M6, M7 |
+| `ground/video/` | `fly-video`: the camera picture for the VR app, over HTTP. SITL has no camera, so it draws a simulated one from the bridge's telemetry. | M9 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
 | `tools/` | Other dev tools | Later |
 | `vr_app/` | The Quest 3 app (Unity 6.3 LTS): the camera picture with the instruments, passthrough to the real cockpit, head tracking for the camera, and the pilot's hands and body shown | M8 |
@@ -49,8 +51,9 @@ Each milestone has a GitHub issue and merges through a pull request with CI pass
 | M6: Controls in SITL | Joystick, throttle and pedals drive SITL through the `sim_only` guard | A USB joystick flies the sim plane through the bridge, and unplugging a device gives control back to the radio within half a second, shown on the HUD |
 | M7: Gimbal in SITL | Head angles move a simulated camera gimbal (MAVLink Gimbal Protocol v2) through the bridge | The simulated gimbal follows head angles sent to the bridge and centers when they stop, and the HUD shows where the camera points |
 | M8: VR app (Quest 3) | The first Unity app: a remote view (camera video with the HUD), a local view (the real cockpit through passthrough), and head tracking that turns the camera. Part 1: its core logic and LAN mode. Part 2: the Unity app, with a stand-in camera picture until the drone has a camera, and the hands and body shown. | In the Quest 3, the HUD shows live telemetry, turning the head turns the camera in the simulator, and the two views switch |
+| M9: Live video | The camera picture in the headset, placed where the camera pointed when it was taken (display anchoring, [docs/video.md](docs/video.md)). Part 1: `fly-video` on the ground PC, with a simulated camera drawn from the telemetry. Part 2: the VR app shows its pictures. | In the Quest 3, the panel shows fly-video's pictures and follows the head through the simulated gimbal, and the stand-in comes back when the pictures stop |
 
-Later, not scheduled yet: the live video stream from the drone's camera, hands or body controlling anything, one protocol document for the VR app, drone and chair, head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
+Later, not scheduled yet: the real camera's video in fly-video (once the drone team has chosen the camera and the video radio), hands or body controlling anything, one protocol document for the VR app, drone and chair, head tracker motion compensation, gimbal messages on the real aircraft (a guard change with its own review), and the chair interface.
 
 ## Safety rules
 
@@ -69,7 +72,7 @@ cd immersive-fly
 docker compose up
 ```
 
-That starts the simulator, the telemetry bridge and the cockpit display. The first run builds the images, which takes 5 to 10 minutes. Open <http://127.0.0.1:8080> for the cockpit display ([ground/cockpit_display/README.md](ground/cockpit_display/README.md)). [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER: the display follows the flight.
+That starts the simulator, the telemetry bridge, the cockpit display and fly-video. The first run builds the images, which takes 5 to 10 minutes. Open <http://127.0.0.1:8080> for the cockpit display ([ground/cockpit_display/README.md](ground/cockpit_display/README.md)), and <http://127.0.0.1:8768> for the simulated camera's picture ([ground/video/README.md](ground/video/README.md)). [sim/README.md](sim/README.md) shows how to connect QGroundControl and hover in QHOVER: the display follows the flight.
 
 To fly the simulator with a USB joystick, throttle and pedals instead of QGroundControl's on-screen joystick, run fly-controls on your computer. To turn the simulated camera, run fly-look and use the arrow keys ([ground/controls/README.md](ground/controls/README.md)).
 
@@ -91,8 +94,9 @@ uv run watch-telemetry
 | UDP 8766 | Bridge, cockpit controls from fly-controls (simulator only) |
 | UDP 8767 | Bridge, head angles from fly-look or the Quest app (simulator only) |
 | 8080 | Cockpit display (<http://127.0.0.1:8080>) |
+| 8768 | Camera video from fly-video (<http://127.0.0.1:8768>) |
 
-Every port listens on this computer only. The Quest headset is another device on the Wi-Fi, so it needs LAN mode, which opens the telemetry (8765) and head angle (8767) ports to the network: `docker compose -f compose.yaml -f compose.lan.yaml up` ([vr_app/README.md](vr_app/README.md)).
+Every port listens on this computer only. The Quest headset is another device on the Wi-Fi, so it needs LAN mode, which opens the telemetry (8765), head angle (8767) and camera video (8768) ports to the network: `docker compose -f compose.yaml -f compose.lan.yaml up` ([vr_app/README.md](vr_app/README.md)).
 
 Each folder's README has its own run and test steps.
 

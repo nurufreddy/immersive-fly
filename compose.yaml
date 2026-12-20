@@ -1,7 +1,8 @@
 # Immersive Fly services.
 # Start everything: docker compose up
 # Only the simulator: docker compose up sim
-# The cockpit display is at http://127.0.0.1:8080 once everything runs.
+# The cockpit display is at http://127.0.0.1:8080 once everything runs, and the camera
+# video at http://127.0.0.1:8768.
 # A recorded flight instead, with no simulator: docker compose up --scale replay=1 replay cockpit
 name: immersive-fly
 
@@ -49,6 +50,21 @@ services:
       # The cockpit display: open http://127.0.0.1:8080 in a browser.
       # The page connects to ws://127.0.0.1:8765 from the browser.
       - "127.0.0.1:8080:8080"
+
+  # The camera video for the VR app (ground/video). SITL has no camera, so fly-video draws
+  # the picture a camera on the simulated drone would see, from the bridge's telemetry.
+  video:
+    build:
+      context: ./ground/video
+    image: immersive-fly/video:local
+    # No depends_on: like the cockpit display, it connects to the bridge by itself and
+    # keeps trying.
+    environment:
+      FLY_VIDEO_SOURCE: sim
+      FLY_TELEMETRY_URL: ws://bridge:8765
+    ports:
+      # Pictures for the VR app. Open http://127.0.0.1:8768 to watch them in a browser.
+      - "127.0.0.1:8768:8768"
 
   # Plays a recorded flight instead of the live one (ground/bridge/README.md, "Replay").
   # scale 0: "docker compose up" does not start it, and stops it if it runs, because it
