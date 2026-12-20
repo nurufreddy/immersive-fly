@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nurufreddy/immersive-fly/blob/main/interfaces/video.schema.json",
+  "title": "Video frame header",
+  "description": "What goes with each camera picture from fly-video (ground/video) to the VR app. The picture is a JPEG over HTTP (GET /frame.jpg on port 8768), and this header is in the HTTP header X-Fly-Frame as compact JSON. It says which picture it is and where the camera pointed when it was taken, so the headset can place the picture there (display anchoring, docs/video.md). Angles are in radians.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type", "version", "session", "sequence", "time_unix_s", "source",
+    "width", "height", "fov_h_rad", "camera", "telemetry_time_unix_s"
+  ],
+  "properties": {
+    "type": { "const": "video_frame" },
+    "version": { "const": 1, "description": "Changes when the header format changes." },
+    "session": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A random ID for one run of fly-video. When fly-video restarts, the session changes and sequence starts again at 1."
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The picture's number within the session, counting up from 1. A client asks for the next picture after the last one it has."
+    },
+    "time_unix_s": {
+      "type": "number",
+      "minimum": 0,
+      "description": "When the picture was taken: wall clock time in seconds since 1970-01-01 UTC."
+    },
+    "source": {
+      "enum": ["sim", "test"],
+      "description": "sim: the simulated camera, drawn from the bridge's telemetry, because SITL has no camera. test: a test pattern, for checking the video link. The real camera will be another source."
+    },
+    "width": { "type": "integer", "minimum": 16, "maximum": 4096, "description": "Picture width in pixels." },
+    "height": { "type": "integer", "minimum": 16, "maximum": 4096, "description": "Picture height in pixels." },
+    "fov_h_rad": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 3.1416,
+      "description": "How wide the picture is: the camera's horizontal field of view in radians. The vertical one follows from width and height."
+    },
+    "camera": {
+      "description": "Where the camera pointed when the picture was taken, or null when that is not known: the test pattern, or the simulated camera without telemetry.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["yaw_rad", "pitch_rad", "roll_rad"],
+          "properties": {
+            "yaw_rad": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 6.2832,
+              "description": "Compass direction, clockwise from north, 0 up to 2 pi. With a gimbal: the plane's yaw plus the gimbal's yaw."
+            },
+            "pitch_rad": {
+              "type": "number",
+              "minimum": -1.5708,
+              "maximum": 1.5708,
+              "description": "Up or down from the horizon: positive is up. With a gimbal: the gimbal's pitch, which it holds relative to the horizon."
+            },
+            "roll_rad": {
+              "type": "number",
+              "minimum": -3.1416,
+              "maximum": 3.1416,
+              "description": "Tilt of the picture: positive is right side down. 0 with a gimbal, which holds the camera level. Without a gimbal the camera looks out of the nose and rolls with the plane."
+            }
+          }
+        }
+      ]
+    },
+    "telemetry_time_unix_s": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "time_unix_s of the bridge's telemetry frame that the camera direction comes from, or null when camera is null. The gap to time_unix_s shows how old the direction was."
+    }
+  }
+}

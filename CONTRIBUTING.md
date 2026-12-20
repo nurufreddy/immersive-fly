@@ -60,16 +60,17 @@ CI runs on every pull request and on every push to `main`. The `CI OK` job is th
 Checks today:
 
 - Repo checks: no em dashes or en dashes in tracked text files (TextMesh Pro's resources in `vr_app`, copied from Unity unchanged, are left out).
-- Integration (amd64 and arm64): builds the simulator, bridge and cockpit display images natively, starts them in compose, runs `sim/smoke_test.py` on ports 5760 and 5762, then the live bridge test (WebSocket frames checked against `interfaces/telemetry.schema.json`), then the live controls test (stick packets into the simulator through the bridge, and back to the radio on silence, failsafe and stop), then the live head tracking test (head packets turn the simulated gimbal, which is centered again on silence, a lost head and a stop), checks that the bridge wrote its log, and checks that nginx serves the cockpit display. Then it stops the simulator and the bridge, starts fly-replay on the log the bridge wrote, and runs the live test against the replay. It only runs when `sim/`, `ground/bridge/`, `ground/cockpit_display/`, `interfaces/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
+- Integration (amd64 and arm64): builds the simulator, bridge, cockpit display and video images natively, starts them in compose, runs `sim/smoke_test.py` on ports 5760 and 5762, then the live bridge test (WebSocket frames checked against `interfaces/telemetry.schema.json`), then the live controls test (stick packets into the simulator through the bridge, and back to the radio on silence, failsafe and stop), then the live head tracking test (head packets turn the simulated gimbal, which is centered again on silence, a lost head and a stop), then the live video test (fly-video's pictures follow the gimbal and come back to the nose, with every header checked against `interfaces/video.schema.json`), checks that the bridge wrote its log, and checks that nginx serves the cockpit display. Then it stops the simulator and the bridge, starts fly-replay on the log the bridge wrote, and runs the live test against the replay. It only runs when `sim/`, `ground/bridge/`, `ground/cockpit_display/`, `ground/video/`, `interfaces/`, `compose.yaml` or the CI workflow change, and a GitHub Actions cache keeps rebuilds short.
 - Bridge (Python): in `ground/bridge`, installs the packages locked in `uv.lock`, then runs ruff (lint and format check) and pytest. Runs on every change.
 - Controls (Python): the same for fly-controls and fly-look in `ground/controls`. Its tests use pretend devices and a pseudo-terminal, so no joystick or keyboard is needed. Runs on every change.
+- Video (Python): the same for fly-video in `ground/video`. Its tests use a pretend bridge, so no simulator is needed. Runs on every change.
 - VR app core (C#): in `vr_app/Core.Tests`, installs the packages locked in `packages.lock.json`, then runs `dotnet format` (formatting check) and the NUnit tests of the VR app's core logic, and checks that the Unity project still says Unity 6000.3.31f1 and pins every package version. No Unity is needed. Runs on every change. CI does not run Unity itself (it needs a license there), so run the Unity tests below before you push a change to `vr_app`.
 - Cockpit display (web): in `ground/cockpit_display`, installs the packages locked in `package-lock.json`, then runs Biome (lint and format check), the TypeScript type check, the Vitest tests and the build. Runs on every change.
 
-Run the Python checks locally before you push, in `ground/bridge` and in `ground/controls`:
+Run the Python checks locally before you push, in `ground/bridge`, `ground/controls` and `ground/video`:
 
 ```bash
-cd ground/bridge     # or ground/controls
+cd ground/bridge     # or ground/controls, or ground/video
 uv run ruff check
 uv run ruff format --check
 uv run pytest

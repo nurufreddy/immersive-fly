@@ -1,0 +1,34 @@
+[project]
+name = "fly-video"
+version = "0.1.0"
+description = "Immersive Fly camera video: serves the camera picture to the VR app, with a simulated camera for SITL."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.14.5",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+]
+
+[project.scripts]
+fly-video = "fly_video.main:main"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.26.0",
+    "pytest>=9.2.0",
+    # Pinned so formatting does not change between machines or CI runs.
+    "ruff==0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff.lint]
+# Ruff's defaults plus import sorting, bugbear, pyupgrade and simplify.
+extend-select = ["I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

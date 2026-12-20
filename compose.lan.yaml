@@ -1,18 +1,24 @@
-# LAN mode: lets the Quest headset reach the bridge over Wi-Fi (M8).
+# LAN mode: lets the Quest headset reach the bridge and the camera video over Wi-Fi.
 #
 #   docker compose -f compose.yaml -f compose.lan.yaml up
 #
 # compose.yaml publishes every port on 127.0.0.1, so only this computer can connect.
-# The headset is another device on the network, so this file opens the two ports it
+# The headset is another device on the network, so this file opens the three ports it
 # needs on every network address of this computer:
 #   8765      telemetry for the HUD in the headset (read only)
 #   8767/udp  head angles from the headset (moves the simulator's camera gimbal only)
+#   8768      the camera video for the headset (read only)
 # The cockpit sticks (8766/udp) stay on 127.0.0.1: stick input only comes from this
-# computer. Anyone on the same network can read the telemetry and send head angles, so
-# use LAN mode on a network you trust, and only while you need the headset.
+# computer. Anyone on the same network can read the telemetry, watch the video and send
+# head angles, so use LAN mode on a network you trust, and only while you need the
+# headset.
 services:
   bridge:
     ports: !override
       - "0.0.0.0:8765:8765"
       - "127.0.0.1:8766:8766/udp"
       - "0.0.0.0:8767:8767/udp"
+
+  video:
+    ports: !override
+      - "0.0.0.0:8768:8768"

@@ -27,13 +27,13 @@ The bridge points the camera gimbal where the pilot looks, in the simulator only
 
 The app finds the bridge in `settings.json` (below). Without the file it uses `127.0.0.1`, the computer it runs on: right for the Unity editor on the ground PC.
 
-The headset is a separate device on the Wi-Fi, and the stack normally listens only on the ground PC itself. LAN mode opens the two ports above to the network:
+The headset is a separate device on the Wi-Fi, and the stack normally listens only on the ground PC itself. LAN mode opens the two ports above to the network, and fly-video's camera pictures on port 8768, which the app uses next (M9 part 2):
 
 ```bash
 docker compose -f compose.yaml -f compose.lan.yaml up
 ```
 
-The cockpit sticks port (8766) stays private to the ground PC. Anyone on the same network can read the telemetry and send head angles, so use LAN mode on a network you trust. On a Mac, `ipconfig getifaddr en0` shows the ground PC's address, for example `192.168.1.189`. University Wi-Fi often blocks devices from reaching each other. A phone hotspot or a small router of your own avoids that.
+The cockpit sticks port (8766) stays private to the ground PC. Anyone on the same network can read the telemetry, watch the video and send head angles, so use LAN mode on a network you trust. On a Mac, `ipconfig getifaddr en0` shows the ground PC's address, for example `192.168.1.189`. University Wi-Fi often blocks devices from reaching each other. A phone hotspot or a small router of your own avoids that.
 
 ## What you need
 
@@ -162,7 +162,7 @@ Meta deprecated its Oculus XR plugin on Unity 6 and recommends OpenXR, so the ap
 
 ## Not done yet
 
-- **The real camera video.** The stand-in shows where the camera points until the drone has a camera; how the video gets from the drone to the headset is the next design step, with the drone team.
+- **The camera video in the headset.** fly-video (`ground/video`, M9 part 1) now serves the camera picture on port 8768, with where the camera pointed in each picture's header; in SITL it draws a simulated camera. The app shows those pictures next (M9 part 2). Until then the stand-in shows where the camera points. How the real camera's video gets from the drone to the ground PC is still to settle with the drone team ([docs/video.md](../docs/video.md)).
 - **On the headset.** The app is built and tested on the ground PC (the tests above, and the APK build). The first run on a Quest 3 is the next check.
 
 ## Safety
