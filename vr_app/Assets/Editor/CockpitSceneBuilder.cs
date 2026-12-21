@@ -1,7 +1,7 @@
 // Builds the app's scene, Assets/Scenes/Cockpit.unity, from code: the headset (Meta's
-// OVRCameraRig), the hands, the body mirror, the instruments, the video panel, the stand-in
-// world, and the scripts, connected to each other. Run it from the menu (Immersive Fly >
-// Build Cockpit Scene) or in batch mode (vr_app/README.md).
+// OVRCameraRig), the hands, the body mirror, the instruments, the video panel with its feed
+// from fly-video, the stand-in world, and the scripts, connected to each other. Run it from
+// the menu (Immersive Fly > Build Cockpit Scene) or in batch mode (vr_app/README.md).
 //
 // The scene is in git so anyone can open it, and this builder is what made it: to change the
 // scene, change the builder and run it again, so the two never disagree.
@@ -53,6 +53,7 @@ namespace ImmersiveFly.Vr.Editor
 
             var root = new GameObject("Immersive Fly");
             var app = root.AddComponent<CockpitApp>();
+            var feed = root.AddComponent<VideoFeed>();
             var head = root.AddComponent<HeadTracking>();
             var look = root.AddComponent<DesktopLook>();
             var views = root.AddComponent<ViewSwitch>();
@@ -83,8 +84,10 @@ namespace ImmersiveFly.Vr.Editor
             Set(views, "rightHand", rightHand);
             Set(standIn, "app", app);
             Set(standIn, "groundMaterial", UnlitMaterial(GroundMaterialPath, Color.white));
+            Set(feed, "app", app);
             Set(video, "app", app);
             Set(video, "standIn", standIn);
+            Set(video, "feed", feed);
             Set(instruments, "app", app);
             Set(instruments, "headTracking", head);
             Set(body, "body", bodySkeleton);

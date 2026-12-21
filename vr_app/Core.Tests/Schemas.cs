@@ -40,6 +40,7 @@ namespace ImmersiveFly.Vr.Core.Tests
     {
         private static readonly Lazy<JsonSchema> Head = new Lazy<JsonSchema>(() => Load("head.schema.json"));
         private static readonly Lazy<JsonSchema> Telemetry = new Lazy<JsonSchema>(() => Load("telemetry.schema.json"));
+        private static readonly Lazy<JsonSchema> Video = new Lazy<JsonSchema>(() => Load("video.schema.json"));
 
         public static bool HeadAccepts(string json)
         {
@@ -49,6 +50,11 @@ namespace ImmersiveFly.Vr.Core.Tests
         public static bool TelemetryAccepts(string json)
         {
             return Accepts(Telemetry.Value, json);
+        }
+
+        public static bool VideoAccepts(string json)
+        {
+            return Accepts(Video.Value, json);
         }
 
         private static JsonSchema Load(string name)

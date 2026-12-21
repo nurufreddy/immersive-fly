@@ -1,10 +1,11 @@
 # vr_app
 
-The VR app for the Meta Quest 3 (M8). The pilot sees the drone's camera picture with the instruments, turns the camera by turning their head, can switch to the real cockpit through the headset's cameras, and sees their own hands and body tracked. It is a Unity 6.3 LTS project with Meta's XR Core SDK.
+The VR app for the Meta Quest 3 (M8, with the camera video from M9). The pilot sees the drone's camera picture with the instruments, turns the camera by turning their head, can switch to the real cockpit through the headset's cameras, and sees their own hands and body tracked. It is a Unity 6.3 LTS project with Meta's XR Core SDK.
 
 ## What the pilot sees
 
-- **Remote view** (the start view): the camera picture on a large panel. The panel sits where the camera points, so when the gimbal turns right the picture moves right with it, and what you see is in the direction it really is. Until the drone has a camera, a **stand-in** picture is drawn from the telemetry: a ground grid and the sky, seen from the drone's height and pointed where the gimbal points. In SITL, turning your head turns the picture through the whole loop: head packets to the bridge, the bridge to ArduPilot's simulated gimbal, and the gimbal's angles back in the telemetry.
+- **Remote view** (the start view): the camera picture from fly-video (`ground/video`) on a large panel. Each picture says where the camera pointed when it was taken, and the panel goes there (display anchoring, [docs/video.md](../docs/video.md)): when the gimbal turns right the picture moves right with it, and what you see is in the direction it really is. Turning your head never drags the picture along; the video's delay shows only as the panel catching up when the camera turns. The panel is as wide as the camera sees (64 degrees is 2 m wide at 1.6 m), so things look their real size. A line at its top says what the picture is and where the camera points. In SITL, turning your head turns the picture through the whole loop: head packets to the bridge, the bridge to ArduPilot's simulated gimbal, the gimbal's angles in the telemetry, and fly-video drawing what a camera there would see.
+- **Stand-in view**: when fly-video does not answer, or sends no picture for 1.5 s, the panel shows a **stand-in** picture drawn in the headset from the telemetry: a ground grid and the sky, seen from the drone's height and pointed where the gimbal points. Its line says STAND-IN VIEW (and VIDEO LOST, in red, when pictures were coming before). After 0.5 s without a new picture the line turns grey first. The video comes back by itself when the pictures do.
 - **Local view**: the real cockpit through the headset's cameras (passthrough), to find the sticks or talk to the safety pilot.
 - **Instruments**, in both views, like a dashboard below straight ahead: flight mode, armed, speeds, altitude, attitude, heading, battery, throttle, the link, the head tracker, the sticks, and where the camera points. They follow the same rules, colors and alerts as the cockpit display (the logic is the display's, ported to C# and tested on the same cases).
 - **Hands** (Meta's hand models) and **body** (a small mirror figure in front and to the right). They are tracked and shown only; they control nothing.
@@ -22,12 +23,15 @@ The headset never talks to the drone. The bridge (`ground/bridge`) is the one pr
 |---|---|---|
 | Telemetry for the instruments | WebSocket `ws://<ground PC>:8765`, 20 frames per second | [telemetry.schema.json](../interfaces/telemetry.schema.json) |
 | Where the pilot looks | UDP `<ground PC>:8767`, 50 packets per second | [head.schema.json](../interfaces/head.schema.json) |
+| Camera pictures, from fly-video | HTTP `http://<ground PC>:8768/frame.jpg`, up to 30 per second | A JPEG, with its header in `X-Fly-Frame`: [video.schema.json](../interfaces/video.schema.json) |
 
-The bridge points the camera gimbal where the pilot looks, in the simulator only for now. Head angles only move the gimbal. They never control flight.
+The bridge points the camera gimbal where the pilot looks, in the simulator only for now. Head angles only move the gimbal. They never control flight. fly-video only reads the bridge's telemetry and sends pictures.
 
-The app finds the bridge in `settings.json` (below). Without the file it uses `127.0.0.1`, the computer it runs on: right for the Unity editor on the ground PC.
+The app asks fly-video for one picture at a time: "the next one after number N". fly-video answers as soon as it has it, or after 2 s with "none" (204), and the app asks again at once. After a failure (fly-video not running) it asks again a second later. The pictures are plain `http://`, which the project allows (`ProjectSetup`).
 
-The headset is a separate device on the Wi-Fi, and the stack normally listens only on the ground PC itself. LAN mode opens the two ports above to the network, and fly-video's camera pictures on port 8768, which the app uses next (M9 part 2):
+The app finds the ground PC in `settings.json` (below). Without the file it uses `127.0.0.1`, the computer it runs on: right for the Unity editor on the ground PC.
+
+The headset is a separate device on the Wi-Fi, and the stack normally listens only on the ground PC itself. LAN mode opens the three ports above to the network:
 
 ```bash
 docker compose -f compose.yaml -f compose.lan.yaml up
@@ -54,11 +58,11 @@ In Unity Hub: **Projects > Add > Add project from disk**, choose `vr_app`, and o
 
 ## Try it on the ground PC, without a headset
 
-1. Start the simulator and the bridge: `docker compose up` (from the repo root).
+1. Start the simulator, the bridge and fly-video: `docker compose up` (from the repo root).
 2. In Unity, press **Play**.
 3. Look around with the arrow keys or WASD, or hold the right mouse button and move the mouse. **C** centers, **V** switches views.
 
-The instruments show the simulator, and the stand-in picture follows the gimbal as you look around: you are flying the head tracker like fly-look does. Unity logs a few OpenXR errors at Play, because there is no headset; they are harmless.
+The instruments show the simulator, and the simulated camera's picture follows the gimbal as you look around: you are the head tracker, like fly-look. Do not run fly-look at the same time: the bridge takes head packets from both, and the gimbal flips between them. To see the stand-in view, stop fly-video (`docker compose stop video`); it comes back with `docker compose start video`. Unity logs a few OpenXR errors at Play, because there is no headset; they are harmless.
 
 ## Build and install on the Quest 3
 
@@ -68,7 +72,7 @@ The instruments show the simulator, and the stand-in picture follows the gimbal 
    /Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/MacOS/Unity -batchmode -projectPath vr_app -buildTarget Android -executeMethod ImmersiveFly.Vr.Editor.BuildApk.Build -quit -logFile -
    ```
 
-   It writes `vr_app/Builds/ImmersiveFly.apk` (not in git), about 56 MB. The first build compiles every shader and all the C++ that IL2CPP makes from the C#: 23 minutes on an M3 Mac with 8 GB. Later builds reuse that work: about 2 minutes.
+   It writes `vr_app/Builds/ImmersiveFly.apk` (not in git), about 59 MB. The first build compiles every shader and all the C++ that IL2CPP makes from the C#: 23 minutes on an M3 Mac with 8 GB. Later builds reuse that work: about 2 minutes.
 2. Connect the Quest with USB-C and allow USB debugging in the headset when it asks. `adb` comes with Unity's Android tools:
 
    ```bash
@@ -84,7 +88,7 @@ The instruments show the simulator, and the stand-in picture follows the gimbal 
    $ADB push settings.json /sdcard/Android/data/com.immersivefly.vr/files/settings.json
    ```
 
-   `telemetry_port` (8765) and `head_port` (8767) can be set the same way if they ever change. A mistake in the file shows on the instruments, and the app then uses 127.0.0.1.
+   `telemetry_port` (8765), `head_port` (8767) and `video_port` (fly-video, 8768) can be set the same way if they ever change. A mistake in the file shows on the instruments, and the app then uses 127.0.0.1.
 4. Start the stack in LAN mode on the ground PC (above), with the Quest on the same Wi-Fi.
 5. Start the app on the Quest: it is in the app library under **Unknown sources**, or from the ground PC: `$ADB shell am start -n com.immersivefly.vr/com.unity3d.player.UnityPlayerGameActivity`.
 6. The app's log: `$ADB logcat -s Unity`. Its lines start with `[Immersive Fly]`.
@@ -95,11 +99,11 @@ The first time, the Quest asks for permission to track the body. Without it, the
 
 | Path | What it is |
 |---|---|
-| `Assets/Scripts/Core/` | The app's logic in plain C#, with no Unity dependency: telemetry, the instruments' rules (`HudModel`, `Format`, `Smoothing`, ported from the cockpit display), the telemetry connection, head angles and packets, settings, and the stand-in camera's math. `Core.Tests/` tests it with plain .NET. |
-| `Assets/Scripts/App/` | The Unity side: reads the headset and draws. `CockpitApp` (the root), `HeadTracking`, `InstrumentPanel`, `VideoPanel`, `StandInWorld`, `ViewSwitch`, `BodyMirror`, `DesktopLook` (no headset). |
+| `Assets/Scripts/Core/` | The app's logic in plain C#, with no Unity dependency: telemetry, the instruments' rules (`HudModel`, `Format`, `Smoothing`, ported from the cockpit display), the telemetry connection, head angles and packets, settings, the camera pictures (`VideoFrames` reads a picture's header, `VideoPoll` what to ask fly-video next and whether the video is live, `VideoPanelModel` where the panel goes and how big), and the stand-in camera's math. `Core.Tests/` tests it with plain .NET. |
+| `Assets/Scripts/App/` | The Unity side: reads the headset and draws. `CockpitApp` (the root), `HeadTracking`, `VideoFeed` (gets fly-video's pictures), `InstrumentPanel`, `VideoPanel`, `StandInWorld`, `ViewSwitch`, `BodyMirror`, `DesktopLook` (no headset). |
 | `Assets/Editor/` | `ProjectSetup` (every project setting, as a checklist), `CockpitSceneBuilder` (makes the scene), `BuildApk`, `MetaSetupReport`. All under the **Immersive Fly** menu. |
 | `Assets/Scenes/Cockpit.unity` | The app's one scene. `CockpitSceneBuilder` made it: change the builder and run it again (**Immersive Fly > Build Cockpit Scene**) instead of editing the scene by hand, so the two never disagree. |
-| `Assets/Tests/` | Unity tests: EditMode (the settings and the scene's wiring) and PlayMode (the scene running against a fake bridge). |
+| `Assets/Tests/` | Unity tests: EditMode (the settings and the scene's wiring) and PlayMode (the scene running against a fake bridge and a fake fly-video). |
 | `Assets/Settings/`, `Assets/XR/`, `Assets/Oculus/`, `Assets/Resources/` | URP, OpenXR and Meta settings, written by `ProjectSetup`. |
 | `Assets/TextMesh Pro/` | The fonts and shaders for text, copied from Unity unchanged. |
 | `Packages/` | The packages, every version pinned (`packages-lock.json` pins their dependencies too). |
@@ -127,15 +131,15 @@ Unity exits with 0 when every test passes and 2 when one fails; the XML file lis
 
 With the Meta XR Simulator installed, the PlayMode tests start it in the background, and it keeps running after Unity quits, using about a quarter of a CPU core. Quit it when you are done: `pkill -f MetaXRSimulator.app`.
 
-A live test drives the whole loop with the real simulator and bridge: it turns the head and waits for SITL's simulated gimbal to get there in the telemetry, and for the picture to follow. Start the stack first, from the repo root:
+Two live tests drive the whole loop with the real simulator, bridge and fly-video. Both turn the head and wait for the picture to follow: the first with the stand-in (it points the app away from fly-video) and SITL's simulated gimbal in the telemetry, the second with fly-video's pictures. Stop fly-look first if it runs: the bridge takes head packets from it too. Start the stack, from the repo root:
 
 ```bash
-docker compose up -d sim bridge
+docker compose up -d sim bridge video
 IMMERSIVE_FLY_LIVE=1 $UNITY -batchmode -projectPath vr_app -runTests -testPlatform PlayMode -testFilter LiveSitlTests -testResults /tmp/live.xml -logFile -
 docker compose down
 ```
 
-The results list how long each turn took, from the head turning to the telemetry showing the gimbal there, including the gimbal's own travel: 0.3 to 0.4 s on the ground PC. Without `IMMERSIVE_FLY_LIVE=1` the test is skipped.
+The results list how long each turn took, in the editor on the ground PC (an M3 Mac). With the stand-in, from the head turning to the instruments showing the gimbal there: 0.25 to 0.35 s, most of it the instruments smoothing the gimbal angles (a spring with a 0.1 s smoothing time). With fly-video's pictures, from the head turning to the picture there: 0.11 to 0.20 s, because the pictures' directions are not smoothed. The video test also counts the pictures: 28.5 to 29 per second of fly-video's 30. Without `IMMERSIVE_FLY_LIVE=1` the tests are skipped.
 
 Meta's own check of the project for the Quest (its Project Setup Tool), as a JSON report:
 
@@ -162,8 +166,8 @@ Meta deprecated its Oculus XR plugin on Unity 6 and recommends OpenXR, so the ap
 
 ## Not done yet
 
-- **The camera video in the headset.** fly-video (`ground/video`, M9 part 1) now serves the camera picture on port 8768, with where the camera pointed in each picture's header; in SITL it draws a simulated camera. The app shows those pictures next (M9 part 2). Until then the stand-in shows where the camera points. How the real camera's video gets from the drone to the ground PC is still to settle with the drone team ([docs/video.md](../docs/video.md)).
-- **On the headset.** The app is built and tested on the ground PC (the tests above, and the APK build). The first run on a Quest 3 is the next check.
+- **The real camera.** fly-video draws a simulated camera from the telemetry. How the real camera's video gets from the drone to the ground PC is still to settle with the drone team ([docs/video.md](../docs/video.md)).
+- **On the headset.** The app is built and tested on the ground PC (the tests above, and the APK build). The first run on a Quest 3 is the next check: the instruments, head tracking, and the pictures over the Wi-Fi, with how long the headset takes to decode each one.
 
 ## Safety
 

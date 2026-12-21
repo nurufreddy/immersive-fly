@@ -3,9 +3,10 @@
 //
 //   { "bridge_host": "192.168.1.189" }
 //
-// telemetry_port (default 8765) and head_port (default 8767) are optional. Without the file
-// the app uses 127.0.0.1, which is the ground PC itself: right for the Unity editor and the
-// Meta XR Simulator, which run there. vr_app/README.md shows how to put the file on the
+// telemetry_port (default 8765), head_port (default 8767) and video_port (default 8768, for
+// fly-video's camera pictures, which run on the same ground PC) are optional. Without the
+// file the app uses 127.0.0.1, which is the ground PC itself: right for the Unity editor and
+// the Meta XR Simulator, which run there. vr_app/README.md shows how to put the file on the
 // headset.
 
 using System;
@@ -23,18 +24,24 @@ namespace ImmersiveFly.Vr.Core
         public const string DefaultHost = "127.0.0.1";
         public const int DefaultTelemetryPort = 8765;
         public const int DefaultHeadPort = 8767;
+        public const int DefaultVideoPort = 8768;
 
         // A host name or an IPv4 address: letters, digits and hyphens, in parts split by dots.
         private static readonly Regex HostPattern = new Regex(
             "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$",
             RegexOptions.CultureInvariant);
 
-        public static readonly BridgeSettings Default =
-            new BridgeSettings(DefaultHost, DefaultTelemetryPort, DefaultHeadPort);
+        private static readonly string[] Names = { "bridge_host", "telemetry_port", "head_port", "video_port" };
 
-        public BridgeSettings(string host, int telemetryPort, int headPort)
+        public static readonly BridgeSettings Default =
+            new BridgeSettings(DefaultHost, DefaultTelemetryPort, DefaultHeadPort, DefaultVideoPort);
+
+        public BridgeSettings(string host, int telemetryPort, int headPort, int videoPort)
         {
-            var problem = CheckHost(host) ?? CheckPort(telemetryPort, "telemetry_port") ?? CheckPort(headPort, "head_port");
+            var problem = CheckHost(host)
+                ?? CheckPort(telemetryPort, "telemetry_port")
+                ?? CheckPort(headPort, "head_port")
+                ?? CheckPort(videoPort, "video_port");
             if (problem != null)
             {
                 throw new ArgumentException(problem);
@@ -42,16 +49,23 @@ namespace ImmersiveFly.Vr.Core
             Host = host;
             TelemetryPort = telemetryPort;
             HeadPort = headPort;
+            VideoPort = videoPort;
         }
 
         public string Host { get; }
         public int TelemetryPort { get; }
         public int HeadPort { get; }
 
+        /// <summary>fly-video's port on the ground PC.</summary>
+        public int VideoPort { get; }
+
         /// <summary>The telemetry WebSocket, for example ws://192.168.1.189:8765.</summary>
         public string TelemetryUrl => "ws://" + Host + ":" + TelemetryPort.ToString(CultureInfo.InvariantCulture);
 
         public Uri TelemetryUri => new Uri(TelemetryUrl);
+
+        /// <summary>fly-video, for example http://192.168.1.189:8768.</summary>
+        public string VideoUrl => "http://" + Host + ":" + VideoPort.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>Read settings.json.</summary>
         /// <returns>false with a reason in `error` when the file is not usable. The app then
@@ -80,9 +94,9 @@ namespace ImmersiveFly.Vr.Core
             }
             foreach (var property in root.Properties())
             {
-                if (property.Name != "bridge_host" && property.Name != "telemetry_port" && property.Name != "head_port")
+                if (Array.IndexOf(Names, property.Name) < 0)
                 {
-                    error = "\"" + property.Name + "\" is not a setting (the settings are bridge_host, telemetry_port and head_port)";
+                    error = "\"" + property.Name + "\" is not a setting (the settings are bridge_host, telemetry_port, head_port and video_port)";
                     return false;
                 }
             }
@@ -99,11 +113,12 @@ namespace ImmersiveFly.Vr.Core
                 return false;
             }
             if (!TryPort(root["telemetry_port"], DefaultTelemetryPort, "telemetry_port", out var telemetryPort, out error)
-                || !TryPort(root["head_port"], DefaultHeadPort, "head_port", out var headPort, out error))
+                || !TryPort(root["head_port"], DefaultHeadPort, "head_port", out var headPort, out error)
+                || !TryPort(root["video_port"], DefaultVideoPort, "video_port", out var videoPort, out error))
             {
                 return false;
             }
-            settings = new BridgeSettings(host, telemetryPort, headPort);
+            settings = new BridgeSettings(host, telemetryPort, headPort, videoPort);
             return true;
         }
 

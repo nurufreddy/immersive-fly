@@ -32,7 +32,7 @@ QGroundControl connects to the drone on its own link, so flight safety never dep
 | `ground/video/` | `fly-video`: the camera picture for the VR app, over HTTP. SITL has no camera, so it draws a simulated one from the bridge's telemetry. | M9 |
 | `interfaces/` | JSON Schema for every message passed between modules | M3 |
 | `tools/` | Other dev tools | Later |
-| `vr_app/` | The Quest 3 app (Unity 6.3 LTS): the camera picture with the instruments, passthrough to the real cockpit, head tracking for the camera, and the pilot's hands and body shown | M8 |
+| `vr_app/` | The Quest 3 app (Unity 6.3 LTS): fly-video's camera picture, placed where the camera pointed, with the instruments, passthrough to the real cockpit, head tracking for the camera, and the pilot's hands and body shown | M8, M9 |
 | `chair/` | Motion chair interface (chair team) | Later |
 | `docs/` | Design notes and research | Any time |
 

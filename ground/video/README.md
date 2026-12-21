@@ -7,7 +7,7 @@ The headset shows the drone's camera on a panel, placed where the camera pointed
 SITL has no camera, so for now fly-video draws the picture a camera on the simulated drone would see. It follows the bridge's telemetry: where the drone is, how high, and where the gimbal points. The real camera becomes another source once the drone team has chosen it.
 
 ```text
-SITL ──MAVLink──▶ ground/bridge ──WebSocket 8765──▶ fly-video ──HTTP 8768──▶ VR app (M9 part 2)
+SITL ──MAVLink──▶ ground/bridge ──WebSocket 8765──▶ fly-video ──HTTP 8768──▶ VR app
                                                         └─────────────────▶ a browser on this computer
 ```
 

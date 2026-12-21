@@ -50,6 +50,14 @@ namespace ImmersiveFly.Vr.EditModeTests
         }
 
         [Test]
+        public void TheAppMayFetchPlainHttpFromFlyVideo()
+        {
+            // fly-video's pictures are http:// on the local network. Without this,
+            // UnityWebRequest refuses them and the panel only ever shows the stand-in.
+            Assert.That(PlayerSettings.insecureHttpOption, Is.EqualTo(InsecureHttpOption.AlwaysAllowed));
+        }
+
+        [Test]
         public void BothInputSystemsAreOn()
         {
             // DesktopLook and ViewSwitch use the classic Input class; OpenXR uses the Input System package.
