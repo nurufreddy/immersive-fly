@@ -24,6 +24,27 @@ namespace ImmersiveFly.Vr.Core
         /// <summary>How wide the stand-in panel looks from the eyes (64 degrees). The stand-in
         /// camera sees this wide, so the stand-in picture shows things at their real size.</summary>
         public static double StandInFovRad => 2 * Math.Atan(StandInWidthM / 2 / DistanceM);
+
+        /// <summary>The label's box (VideoPanelView.Label): one line of text, 4 cm tall.</summary>
+        public const double LabelHeightM = 0.04;
+
+        /// <summary>From the picture's top edge to the bottom of the label's box.</summary>
+        public const double LabelGapM = 0.01;
+
+        /// <summary>
+        /// Where the label goes on a panel widthM by heightM: just above the picture, outside
+        /// it, starting at its left edge. The picture can carry text of its own (fly-video's
+        /// caption at its top left, a real camera's on-screen display), and the label must
+        /// never cover it. Below the panel there is no room: the instruments start there.
+        /// Gives the box's center, from the panel's center (x right, y up), and its size.
+        /// </summary>
+        public static void LabelBox(double widthM, double heightM, out double centerXM, out double centerYM, out double boxWidthM, out double boxHeightM)
+        {
+            centerXM = 0;
+            centerYM = heightM / 2 + LabelGapM + LabelHeightM / 2;
+            boxWidthM = widthM;
+            boxHeightM = LabelHeightM;
+        }
     }
 
     public static class VideoAnchoring
@@ -75,8 +96,8 @@ namespace ImmersiveFly.Vr.Core
         public double WidthM;
         public double HeightM;
 
-        /// <summary>The line at the top left of the panel: what the picture is, and where the
-        /// camera points.</summary>
+        /// <summary>The line just above the panel, at its left edge (VideoPanelLayout.LabelBox):
+        /// what the picture is, and where the camera points.</summary>
         public string Label;
 
         public VideoTone Tone;

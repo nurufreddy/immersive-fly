@@ -1,13 +1,14 @@
 // The real scene against a fake bridge and a fake fly-video (FakeVideo): the camera pictures
 // show on the video panel, placed where the camera pointed when each was taken and as wide
 // as the camera sees (display anchoring, docs/video.md), and the stand-in comes back when the
-// pictures stop.
+// pictures stop. The panel's label stays above the picture, off fly-video's caption.
 
 using System.Collections;
 using System.Linq;
 using ImmersiveFly.Vr.App;
 using ImmersiveFly.Vr.Core;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -66,6 +67,33 @@ namespace ImmersiveFly.Vr.PlayModeTests
                     + PanelPitch(panel).ToString("F1") + ", " + panel.SizeMm.x.ToString("F0") + " by " + panel.SizeMm.y.ToString("F0") + " mm.";
         }
 
+        /// <summary>
+        /// The label's letters, as drawn, lie wholly above the picture and start at its left
+        /// edge, so they never cover what the picture shows (fly-video writes its caption at
+        /// the top left). Measured in the panel's canvas, in millimeters, from the line's
+        /// lowest point (TextMesh Pro's descender line), and the whole line shows.
+        /// </summary>
+        private static void AssertLabelAbovePicture(VideoPanel panel)
+        {
+            var picture = panel.GetComponentsInChildren<RawImage>(true).Single(i => i.name == "Picture").rectTransform;
+            var label = panel.GetComponentsInChildren<TMP_Text>(true).Single(t => t.name == "Label");
+            label.ForceMeshUpdate();
+            var letters = label.textBounds;
+            var at = label.rectTransform.localPosition;
+            var bottom = at.y + letters.min.y;
+            var left = at.x + letters.min.x;
+            var pictureTop = picture.localPosition.y + picture.rect.yMax;
+            var pictureLeft = picture.localPosition.x + picture.rect.xMin;
+            var where = "The label \"" + label.text + "\" is drawn from " + bottom.ToString("F1") + " to " + (at.y + letters.max.y).ToString("F1")
+                + " mm up and from " + left.ToString("F1") + " mm across; the picture's top edge is at " + pictureTop.ToString("F1")
+                + " mm, its left edge at " + pictureLeft.ToString("F1") + " mm.";
+            Assert.That(label.textInfo.characterCount, Is.GreaterThan(0), where);
+            Assert.That(label.isTextTruncated, Is.False, "The whole line shows. " + where);
+            Assert.That(bottom, Is.GreaterThan(pictureTop), "The label is above the picture, not on it. " + where);
+            Assert.That(bottom - pictureTop, Is.LessThan(30f), "It is close to the picture. " + where);
+            Assert.That(left, Is.EqualTo(pictureLeft).Within(1f), "It starts at the picture's left edge. " + where);
+        }
+
         [UnityTest]
         public IEnumerator ThePicturesGoWhereTheCameraPointedAndTheStandInComesBackWhenTheyStop()
         {
@@ -103,6 +131,7 @@ namespace ImmersiveFly.Vr.PlayModeTests
                     Assert.That(PanelPitch(panel), Is.EqualTo(-10f).Within(0.5f));
                     Assert.That(panel.SizeMm.x, Is.EqualTo(2000f).Within(1f));
                     Assert.That(panel.SizeMm.y, Is.EqualTo(1125f).Within(1f));
+                    AssertLabelAbovePicture(panel);
                     Assert.That(picture.texture, Is.Not.Null);
                     Assert.That(picture.texture.name, Does.StartWith("Camera picture "));
                     Assert.That(picture.texture.width, Is.EqualTo(Width));
@@ -134,6 +163,7 @@ namespace ImmersiveFly.Vr.PlayModeTests
                     video.FieldOfView(90);
                     yield return UntilSending(bridge, flying, () => Mathf.Abs(panel.SizeMm.x - 3200f) < 1f, 5, "a 3.2 m panel for a 90 degree camera", () => Showing(panel));
                     Assert.That(panel.SizeMm.y, Is.EqualTo(1800f).Within(1f));
+                    AssertLabelAbovePicture(panel);
 
                     // The test pattern says no direction: straight ahead.
                     video.FieldOfView(64);
@@ -165,6 +195,7 @@ namespace ImmersiveFly.Vr.PlayModeTests
                     Assert.That(PanelPitch(panel), Is.EqualTo(-10f).Within(0.5f));
                     Assert.That(panel.SizeMm.x, Is.EqualTo(VideoPanel.StandInSizeMm.x).Within(0.01f));
                     Assert.That(panel.SizeMm.y, Is.EqualTo(VideoPanel.StandInSizeMm.y).Within(0.01f));
+                    AssertLabelAbovePicture(panel);
 
                     // fly-video answers 204 No Content after its 2 s wait, and the app asks again.
                     yield return UntilSending(bridge, flying, () => feed.Poll.Problem != null, 5, "fly-video's 204 No Content");
