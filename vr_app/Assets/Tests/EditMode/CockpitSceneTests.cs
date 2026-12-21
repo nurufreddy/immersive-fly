@@ -63,6 +63,9 @@ namespace ImmersiveFly.Vr.EditModeTests
             Assert.That(Reference(One<StandInWorld>(), "groundMaterial"), Is.Not.Null);
             Assert.That(Reference(One<VideoPanel>(), "app"), Is.EqualTo(app));
             Assert.That(Reference(One<VideoPanel>(), "standIn"), Is.EqualTo(One<StandInWorld>()));
+            Assert.That(Reference(One<VideoPanel>(), "feed"), Is.EqualTo(One<VideoFeed>()));
+            Assert.That(Reference(One<VideoFeed>(), "app"), Is.EqualTo(app));
+            Assert.That(One<VideoFeed>().gameObject, Is.EqualTo(app.gameObject), "the feed runs in both views, like the telemetry");
             Assert.That(Reference(One<InstrumentPanel>(), "app"), Is.EqualTo(app));
             Assert.That(Reference(One<InstrumentPanel>(), "headTracking"), Is.EqualTo(head));
             Assert.That(Reference(One<BodyMirror>(), "body"), Is.EqualTo(One<OVRBody>().GetComponent<OVRSkeleton>()));

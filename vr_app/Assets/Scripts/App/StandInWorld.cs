@@ -37,6 +37,8 @@ namespace ImmersiveFly.Vr.App
         private readonly DeadReckoning _position = new DeadReckoning();
         private Camera _camera;
         private Material _material;
+        private bool _visible = true;
+        private bool _wanted = true;
 
         /// <summary>What the stand-in camera sees, for VideoPanel.</summary>
         public RenderTexture Texture { get; private set; }
@@ -95,12 +97,29 @@ namespace ImmersiveFly.Vr.App
             renderer.receiveShadows = false;
         }
 
-        /// <summary>Draw the stand-in view or not (the local view does not need it).</summary>
+        /// <summary>Whether the view shows the video panel at all (the local view does not).</summary>
         public void SetVisible(bool visible)
         {
-            if (_camera != null)
+            _visible = visible;
+            UpdateCamera();
+        }
+
+        /// <summary>Whether the video panel shows the stand-in picture (not while fly-video's
+        /// pictures come).</summary>
+        public void SetWanted(bool wanted)
+        {
+            _wanted = wanted;
+            UpdateCamera();
+        }
+
+        /// <summary>The stand-in camera draws only when its picture is seen, to save the
+        /// headset's GPU. Its position keeps up all the time, so it is right when it is needed.</summary>
+        private void UpdateCamera()
+        {
+            var draw = _visible && _wanted;
+            if (_camera != null && _camera.enabled != draw)
             {
-                _camera.enabled = visible;
+                _camera.enabled = draw;
             }
         }
 

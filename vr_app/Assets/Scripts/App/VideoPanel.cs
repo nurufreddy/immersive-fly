@@ -1,14 +1,20 @@
-// The remote view: the camera picture on a large panel, placed where the camera points.
+// The remote view: the camera picture on a large panel, placed where the camera pointed when
+// the picture was taken (display anchoring, docs/video.md).
 //
-// When the gimbal turns right, the panel moves right with it, so whatever the pilot sees in
-// the picture is in the direction it really is from the drone. While the gimbal catches up
-// with the head, the panel shows where the camera points now, not where the head points:
-// that is honest about the delay, and easier on the stomach than a picture stuck to the head.
-// Without a gimbal the panel stays straight ahead.
+// The pictures come from fly-video (VideoFeed), and each one says where the camera pointed.
+// The panel goes there, as seen from the cockpit, which turns with the plane, and is as wide
+// as the camera sees. So whatever the pilot sees in the picture is in the direction it really
+// is from the drone, at its real size. Turning the head never drags the picture along, and
+// the video's delay shows only as the panel catching up when the camera turns.
+//
+// Without pictures (fly-video not running, or none for 1.5 s) the panel shows the stand-in
+// (StandInWorld), placed the same way, and its label says so. Core/VideoPanelModel.cs makes
+// these decisions; this script only draws them.
 //
 // The big alerts (BRIDGE OFFLINE, LINK LOST, NO DATA) show on the picture, where the pilot
 // is looking.
 
+using System;
 using ImmersiveFly.Vr.Core;
 using TMPro;
 using UnityEngine;
@@ -19,11 +25,8 @@ namespace ImmersiveFly.Vr.App
     [DefaultExecutionOrder(20)]
     public sealed class VideoPanel : MonoBehaviour
     {
-        /// <summary>From the pilot's eyes to the panel.</summary>
-        public const float DistanceM = 1.6f;
-
-        /// <summary>16 by 9, like the camera picture.</summary>
-        public static readonly Vector2 SizeMm = new Vector2(2000, 1125);
+        private const float LabelMarginMm = 20f;
+        private const float LabelHeightMm = 40f;
 
         [SerializeField]
         private CockpitApp app;
@@ -31,22 +34,40 @@ namespace ImmersiveFly.Vr.App
         [SerializeField]
         private StandInWorld standIn;
 
+        [SerializeField]
+        private VideoFeed feed;
+
+        private RectTransform _canvas;
+        private RectTransform _pictureRect;
         private RawImage _picture;
         private TextMeshProUGUI _label;
         private GameObject _alertBox;
         private TextMeshProUGUI _alertTitle;
         private TextMeshProUGUI _alertDetail;
+        private Vector2 _sizeMm;
 
-        /// <summary>How wide the panel looks from the pilot's eyes, in degrees (64).</summary>
-        public static float HorizontalFovDegrees => 2f * Mathf.Atan(SizeMm.x * Ui.Millimeter / 2f / DistanceM) * Mathf.Rad2Deg;
+        /// <summary>The stand-in panel's size: 2 m by 1.125 m, 16 by 9.</summary>
+        public static Vector2 StandInSizeMm =>
+            new Vector2((float)(VideoPanelLayout.StandInWidthM / Ui.Millimeter), (float)(VideoPanelLayout.StandInHeightM / Ui.Millimeter));
+
+        /// <summary>How wide the stand-in panel looks from the pilot's eyes, in degrees (64).</summary>
+        public static float HorizontalFovDegrees => (float)(VideoPanelLayout.StandInFovRad * 180 / Math.PI);
+
+        /// <summary>What the panel shows this frame. null before the first frame.</summary>
+        public VideoPanelView Shown { get; private set; }
+
+        /// <summary>The panel's size now, in millimeters.</summary>
+        public Vector2 SizeMm => _sizeMm;
 
         private void Awake()
         {
-            var canvas = Ui.Canvas(transform, "Video", SizeMm);
-            _picture = Ui.Rect(canvas, "Picture", Vector2.zero, SizeMm).gameObject.AddComponent<RawImage>();
+            _sizeMm = StandInSizeMm;
+            _canvas = Ui.Canvas(transform, "Video", _sizeMm);
+            _pictureRect = Ui.Rect(_canvas, "Picture", Vector2.zero, _sizeMm);
+            _picture = _pictureRect.gameObject.AddComponent<RawImage>();
             _picture.raycastTarget = false;
-            _label = Ui.Text(canvas, "Label", new Vector2(-SizeMm.x / 2 + 420, SizeMm.y / 2 - 40), new Vector2(800, 40), 26, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-            var box = Ui.Box(canvas, "Alert", Vector2.zero, new Vector2(1300, 300), new Color(0.02f, 0.03f, 0.05f, 0.88f));
+            _label = Ui.Text(_canvas, "Label", LabelPosition(_sizeMm), LabelSize(_sizeMm), 26, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            var box = Ui.Box(_canvas, "Alert", Vector2.zero, new Vector2(1300, 300), new Color(0.02f, 0.03f, 0.05f, 0.88f));
             _alertBox = box.gameObject;
             _alertTitle = Ui.Text(box.rectTransform, "Title", new Vector2(0, 60), new Vector2(1240, 110), 96, TextAlignmentOptions.Center, FontStyles.Bold);
             _alertDetail = Ui.Text(box.rectTransform, "Detail", new Vector2(0, -60), new Vector2(1240, 130), 40, TextAlignmentOptions.Center);
@@ -54,26 +75,33 @@ namespace ImmersiveFly.Vr.App
             _alertBox.SetActive(false);
         }
 
-        private void Start()
-        {
-            _picture.texture = standIn != null ? standIn.Texture : null;
-        }
-
-        private void Update()
+        // LateUpdate: after VideoFeed has taken this frame's picture (coroutines run between
+        // Update and LateUpdate), so a new picture shows in the frame it came.
+        private void LateUpdate()
         {
             var view = app.View;
-            var camera = view.Camera;
-            var yaw = camera != null ? (float)Format.Degrees(camera.Yaw) : 0f;
-            var pitch = camera != null ? (float)Format.Degrees(camera.Pitch) : 0f;
-            // Unity turns x first (a positive x tilts down), then y (a positive y turns right).
-            var direction = Quaternion.Euler(-pitch, yaw, 0f);
-            transform.localRotation = direction;
-            transform.localPosition = direction * new Vector3(0f, 0f, DistanceM);
+            var poll = feed != null ? feed.Poll : null;
+            var texture = feed != null ? feed.Texture : null;
+            var panel = VideoPanelModel.Decide(poll, view, CockpitApp.Now, texture != null ? texture.width : 0, texture != null ? texture.height : 0);
+            Shown = panel;
 
-            var where = camera == null
-                ? "no gimbal, looking out of the nose"
-                : "camera " + Format.CameraText(camera.Yaw, camera.Pitch);
-            Ui.Show(_label, "STAND-IN VIEW  ·  " + where, camera == null || camera.Live ? Palette.Info : Palette.Stale);
+            Texture picture = panel.ShowVideo ? texture : (standIn != null ? standIn.Texture : null);
+            if (_picture.texture != picture)
+            {
+                _picture.texture = picture;
+            }
+            if (standIn != null)
+            {
+                // The stand-in camera draws only while its picture is on the panel.
+                standIn.SetWanted(!panel.ShowVideo);
+            }
+
+            panel.Aim.UnityEuler(out var x, out var y, out var z);
+            var direction = Quaternion.Euler((float)x, (float)y, (float)z);
+            transform.localRotation = direction;
+            transform.localPosition = direction * new Vector3(0f, 0f, (float)VideoPanelLayout.DistanceM);
+            Resize(new Vector2((float)(panel.WidthM / Ui.Millimeter), (float)(panel.HeightM / Ui.Millimeter)));
+            Ui.Show(_label, panel.Label, ColorOf(panel.Tone));
 
             var alert = view.Alert;
             if (alert == null)
@@ -90,6 +118,45 @@ namespace ImmersiveFly.Vr.App
             }
             Ui.Show(_alertTitle, alert.Title, alert.Level == AlertLevel.Warning ? Palette.Warning : Palette.Info);
             Ui.Show(_alertDetail, alert.Detail, Palette.Primary);
+        }
+
+        /// <summary>A camera that sees wider or narrower than the stand-in gets a bigger or
+        /// smaller panel. Only changed when it changes, so the canvas is not rebuilt every frame.</summary>
+        private void Resize(Vector2 sizeMm)
+        {
+            if (sizeMm == _sizeMm)
+            {
+                return;
+            }
+            _sizeMm = sizeMm;
+            _canvas.sizeDelta = sizeMm;
+            _pictureRect.sizeDelta = sizeMm;
+            _label.rectTransform.anchoredPosition = LabelPosition(sizeMm);
+            _label.rectTransform.sizeDelta = LabelSize(sizeMm);
+        }
+
+        /// <summary>Along the top of the panel, starting at its left edge.</summary>
+        private static Vector2 LabelPosition(Vector2 sizeMm)
+        {
+            return new Vector2(0f, sizeMm.y / 2 - LabelHeightMm);
+        }
+
+        private static Vector2 LabelSize(Vector2 sizeMm)
+        {
+            return new Vector2(Mathf.Max(sizeMm.x - 2 * LabelMarginMm, 100f), LabelHeightMm);
+        }
+
+        private static Color ColorOf(VideoTone tone)
+        {
+            switch (tone)
+            {
+                case VideoTone.Warning:
+                    return Palette.Warning;
+                case VideoTone.Stale:
+                    return Palette.Stale;
+                default:
+                    return Palette.Info;
+            }
         }
     }
 }

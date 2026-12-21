@@ -32,8 +32,8 @@ namespace ImmersiveFly.Vr.Editor
         public const string ProductName = "Immersive Fly";
         // Raise both for every APK that leaves this computer, so people can tell builds apart
         // and a headset installs the newer one over the older one.
-        public const string Version = "0.8.1";
-        public const int VersionCode = 2;
+        public const string Version = "0.9.0";
+        public const int VersionCode = 3;
 
         /// <summary>The layer of the stand-in camera's world, which the headset does not draw.</summary>
         public const int StandInLayer = 8;
@@ -94,6 +94,13 @@ namespace ImmersiveFly.Vr.Editor
             PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
             // The app talks to the bridge over the network, so it always asks for Internet access.
             PlayerSettings.Android.forceInternetPermission = true;
+            // fly-video serves the camera pictures as plain http:// on the local network (there
+            // is no certificate for a ground PC's address). UnityWebRequest refuses plain HTTP
+            // unless this allows it. On the headset it fetches with Unity's own curl, which
+            // Android's cleartext rule does not cover: that rule (Meta's network_sec_config.xml
+            // in the APK says no plain HTTP) is for Android's Java network code, which the app
+            // does not use (docs/video.md).
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
             // Keep the network code (WebSocket and UDP) in the build.
             PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Minimal);
 
