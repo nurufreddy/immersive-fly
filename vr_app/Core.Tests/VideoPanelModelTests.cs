@@ -132,6 +132,46 @@ namespace ImmersiveFly.Vr.Core.Tests
             Assert.That(panel.HeightM, Is.EqualTo(heightM).Within(0.001));
         }
 
+        /// <summary>The label's box on a panel: it lies wholly above the picture, a gap away,
+        /// starts at the picture's left edge, and is as wide as the picture.</summary>
+        private static void AssertLabelJustAbove(VideoPanelView panel)
+        {
+            VideoPanelLayout.LabelBox(panel.WidthM, panel.HeightM, out var x, out var y, out var width, out var height);
+            var pictureTop = panel.HeightM / 2;
+            var bottom = y - height / 2;
+            Assert.That(bottom, Is.GreaterThan(pictureTop), "the whole box is above the picture");
+            Assert.That(bottom - pictureTop, Is.EqualTo(VideoPanelLayout.LabelGapM).Within(Close));
+            Assert.That(height, Is.EqualTo(VideoPanelLayout.LabelHeightM));
+            Assert.That(x - width / 2, Is.EqualTo(-panel.WidthM / 2).Within(Close), "it starts at the picture's left edge");
+            Assert.That(width, Is.EqualTo(panel.WidthM).Within(Close), "and is as wide as the picture");
+            // Close enough to read as the picture's: the whole line within 2 degrees of its
+            // top edge, seen from the eyes.
+            var edgeDeg = Deg(Math.Atan2(pictureTop, VideoPanelLayout.DistanceM));
+            var topDeg = Deg(Math.Atan2(y + height / 2, VideoPanelLayout.DistanceM));
+            Assert.That(topDeg - edgeDeg, Is.GreaterThan(0).And.LessThan(2));
+        }
+
+        // fly-video writes its own caption at the top left of its pictures, and a real camera
+        // may show text of its own: the label goes outside the picture, above it, so the two
+        // never cover each other.
+        [TestCase(64, 960, 540)]
+        [TestCase(90, 960, 540)]
+        [TestCase(90, 640, 480)]
+        public void TheLabelSitsJustAboveThePictureNotOnIt(double fovDeg, int width, int height)
+        {
+            var panel = VideoPanelModel.Decide(Feed(0, fovDeg: fovDeg), View(0), Now, width, height);
+            Assert.That(panel.ShowVideo, Is.True);
+            AssertLabelJustAbove(panel);
+        }
+
+        [Test]
+        public void TheStandInsLabelSitsJustAboveItToo()
+        {
+            var panel = VideoPanelModel.Decide(null, View(90, Gimbal(30, -10)), Now, 0, 0);
+            Assert.That(panel.ShowVideo, Is.False);
+            AssertLabelJustAbove(panel);
+        }
+
         [Test]
         public void TheSimulatedCamerasPanelIsTheStandInsSize()
         {

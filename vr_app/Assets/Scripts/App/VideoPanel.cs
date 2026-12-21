@@ -11,6 +11,9 @@
 // (StandInWorld), placed the same way, and its label says so. Core/VideoPanelModel.cs makes
 // these decisions; this script only draws them.
 //
+// The label sits just above the picture, outside it (VideoPanelLayout.LabelBox): the
+// picture can carry text of its own, like fly-video's caption at its top left.
+//
 // The big alerts (BRIDGE OFFLINE, LINK LOST, NO DATA) show on the picture, where the pilot
 // is looking.
 
@@ -25,8 +28,8 @@ namespace ImmersiveFly.Vr.App
     [DefaultExecutionOrder(20)]
     public sealed class VideoPanel : MonoBehaviour
     {
-        private const float LabelMarginMm = 20f;
-        private const float LabelHeightMm = 40f;
+        // The label's letters, in its 40 mm box: 26 mm, 0.9 degrees tall at 1.6 m.
+        private const float LabelTextMm = 26f;
 
         [SerializeField]
         private CockpitApp app;
@@ -66,7 +69,8 @@ namespace ImmersiveFly.Vr.App
             _pictureRect = Ui.Rect(_canvas, "Picture", Vector2.zero, _sizeMm);
             _picture = _pictureRect.gameObject.AddComponent<RawImage>();
             _picture.raycastTarget = false;
-            _label = Ui.Text(_canvas, "Label", LabelPosition(_sizeMm), LabelSize(_sizeMm), 26, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            _label = Ui.Text(_canvas, "Label", Vector2.zero, Vector2.zero, LabelTextMm, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+            PlaceLabel(_sizeMm);
             var box = Ui.Box(_canvas, "Alert", Vector2.zero, new Vector2(1300, 300), new Color(0.02f, 0.03f, 0.05f, 0.88f));
             _alertBox = box.gameObject;
             _alertTitle = Ui.Text(box.rectTransform, "Title", new Vector2(0, 60), new Vector2(1240, 110), 96, TextAlignmentOptions.Center, FontStyles.Bold);
@@ -131,19 +135,16 @@ namespace ImmersiveFly.Vr.App
             _sizeMm = sizeMm;
             _canvas.sizeDelta = sizeMm;
             _pictureRect.sizeDelta = sizeMm;
-            _label.rectTransform.anchoredPosition = LabelPosition(sizeMm);
-            _label.rectTransform.sizeDelta = LabelSize(sizeMm);
+            PlaceLabel(sizeMm);
         }
 
-        /// <summary>Along the top of the panel, starting at its left edge.</summary>
-        private static Vector2 LabelPosition(Vector2 sizeMm)
+        /// <summary>Just above the picture, starting at its left edge, as wide as the picture
+        /// (VideoPanelLayout.LabelBox).</summary>
+        private void PlaceLabel(Vector2 sizeMm)
         {
-            return new Vector2(0f, sizeMm.y / 2 - LabelHeightMm);
-        }
-
-        private static Vector2 LabelSize(Vector2 sizeMm)
-        {
-            return new Vector2(Mathf.Max(sizeMm.x - 2 * LabelMarginMm, 100f), LabelHeightMm);
+            VideoPanelLayout.LabelBox(sizeMm.x * Ui.Millimeter, sizeMm.y * Ui.Millimeter, out var x, out var y, out var width, out var height);
+            _label.rectTransform.anchoredPosition = new Vector2((float)(x / Ui.Millimeter), (float)(y / Ui.Millimeter));
+            _label.rectTransform.sizeDelta = new Vector2((float)(width / Ui.Millimeter), (float)(height / Ui.Millimeter));
         }
 
         private static Color ColorOf(VideoTone tone)
